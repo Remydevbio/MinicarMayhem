@@ -78,11 +78,11 @@ function flakes(a, count) {
 }
 
 /** Scatters props around (never on) the ribbon. Seeded, so a track always looks the same. */
-export async function scatter(scene, track, theme, seed, density) {
+export async function scatter(scene, track, theme, seed, density, keep = []) {
   const r = rng(hash(seed)), glb = await loadGLB('props'), geo = {}; glb.scene.traverse((o) => { if (o.isMesh) geo[o.name] = o.geometry; });
   const { n, pos, hw } = track; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
   for (let i = 0; i < n; i++) { x0 = Math.min(x0, pos[i * 3]); x1 = Math.max(x1, pos[i * 3]); z0 = Math.min(z0, pos[i * 3 + 2]); z1 = Math.max(z1, pos[i * 3 + 2]); }
-  const placed = [], bins = {}, total = theme.props.reduce((a, p) => a + p[1], 0), mat = propMaterial();
+  const placed = [...keep], bins = {}, total = theme.props.reduce((a, p) => a + p[1], 0), mat = propMaterial();
   const free = (x, z, rad, h) => {
     for (let i = 0; i < n; i += 2) { const o = i * 3, q = Math.hypot(pos[o] - x, pos[o + 2] - z); if (q < hw[i] + rad + 2.5 && (pos[o + 1] < h + 9 || track.flags[i] & F_GAP)) return false; }
     return placed.every((p) => Math.hypot(p[0] - x, p[1] - z) > p[2] + rad);

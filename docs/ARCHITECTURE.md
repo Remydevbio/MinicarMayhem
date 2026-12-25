@@ -19,6 +19,12 @@ npm test
 
 Finding a layout that closes without collisions by hand is slow. Write a sketch in `tools/dev/layouts.txt` with `~` before the numbers that may bend and run `node tools/dev/find-layouts.mjs 40 <id>`; it also races each candidate and prints the best to `.cache/layouts.json`. Full-width decks need loops shifted by 20 or more.
 
+## Room moments
+
+`src/sim/live.js` holds them: `MOMENTS` maps a world to a kind (`roll`, `drop`, `swipe`, `cross`), `findSpots` picks calm straights, and `Live.step` places the dangers in track coordinates and applies hits. They are part of the simulation and of the snapshot, so all peers see the same thing. `src/render/live.js` only draws `race.live`. Rules the tests hold on to: nothing on lap one, everything on the last lap, a warning first, more than 3.4 units of free road at any time, no crash from a hit. `new Race({ live: false })` switches them off, which the golden lap times rely on.
+
+A new world needs one line in `MOMENTS`, a model in `tools/blender/live.py`, a call in `src/audio/audio.js` under the same name and a word in `HIT` (`src/game/raceView.js`).
+
 ## Adding a car or part
 
 Cars and parts are functions in `tools/blender/cars.py`; running it writes one GLB per car, `parts.glb`, a light set for rivals (`cars_lite.glb`) and the mounting points in `src/data/carSpecs.json`. Then add a line with a price in `src/data/garage.js`. `tests/shop.test.mjs` fails if a model is missing. The full model of a car is only downloaded when that car is shown.
