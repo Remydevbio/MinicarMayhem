@@ -42,7 +42,7 @@ export class RaceView {
     engine.onquality = () => { this.world.sun.castShadow = engine.q.shadow > 0; };
     this._sync(1, 0); this._intro(0); if (cfg.dark) this._headlights(); this.live = await new LiveView().load(this); this.rec = new Recorder(race, this.me); this.trial = cfg.trial ? new Trial(this, cfg.trial) : null;
     onstep(0.85); await engine.renderer.compileAsync(scene, this.cam.cam); onstep(1);
-    this.hud.begin(race, this.me, theme); this.audio.song(theme.music); this.lastCount = 9; this.lastPlace = null;
+    this.hud.begin(race, this.me, theme); this.audio.song(theme.music); if (cfg.cup?.duel) this.audio.final = true; this.lastCount = 9; this.lastPlace = null;
   }
 
   /** Lights out: one wide beam from the player's car and a soft light on the car itself. */

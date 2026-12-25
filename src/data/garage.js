@@ -17,6 +17,13 @@ export const CHASSIS = [
   { id: 'rocket', name: 'Rocket', kind: 'Jet racer', price: 2600, stats: { speed: 0.85, accel: 0.65, grip: 0.4, boost: 0.9 }, mass: 1, paint: '#6b2bd9' },
   { id: 'apex', name: 'Apex', kind: 'Open-wheeler', price: 3000, stats: { speed: 0.88, accel: 0.75, grip: 0.95, boost: 0.45 }, mass: 0.75, paint: '#e3261b', look: { spoiler: 'wing', wheels: 'mesh', decal: 'none' } },
   { id: 'quarter', name: 'Quarter Mile', kind: 'Top-fuel dragster', price: 3500, stats: { speed: 1, accel: 0.95, grip: 0.42, boost: 0.9 }, mass: 1.05, len: 6, paint: '#ffc800', look: { accent: '#e3261b', engine: 'bigblock', wheels: 'steel', spoiler: 'drag', decal: 'side' }, gift: ['engine:bigblock', 'spoiler:drag'] },
+  // not for sale: `prize` names the cup whose boss drives it
+  { id: 'toastmaster', name: 'Toastmaster', kind: 'Pop-up racer', price: 0, prize: 'breakfast', stats: { speed: 0.6, accel: 0.75, grip: 0.6, boost: 0.6 }, gift: ['wheels:whitewall'], mass: 1.2, paint: '#00b8c4', look: { accent: '#ffc800', spoiler: 'none', decal: 'none', wheels: 'whitewall', number: 0 } },
+  { id: 'sleigher', name: 'Sleigher', kind: 'Turbo sleigh', price: 0, prize: 'snowdrift', stats: { speed: 0.7, accel: 0.65, grip: 0.65, boost: 0.75 }, gift: ['wheels:wire'], mass: 1.3, paint: '#0b6b3a', look: { accent: '#ffffff', rim: '#ffc800', spoiler: 'none', decal: 'none', wheels: 'wire', number: 0 } },
+  { id: 'chomper', name: 'Chomper', kind: 'Road shark', price: 0, prize: 'shark', stats: { speed: 0.78, accel: 0.68, grip: 0.72, boost: 0.65 }, mass: 1.1, paint: '#3f78a8', look: { spoiler: 'none', decal: 'none', wheels: 'turbine', number: 0 } },
+  { id: 'saucer', name: 'Saucer', kind: 'Unidentified', price: 0, prize: 'orbit', stats: { speed: 0.78, accel: 0.78, grip: 0.92, boost: 0.65 }, gift: ['finish:pearl'], mass: 0.8, paint: '#6b2bd9', look: { accent: '#5fce1d', finish: 'pearl', spoiler: 'none', decal: 'none', wheels: 'disc', glow: '#5fce1d', number: 0 } },
+  { id: 'bit', name: '8-Bit', kind: 'Low resolution', price: 0, prize: 'arcade', stats: { speed: 0.88, accel: 0.85, grip: 0.78, boost: 0.78 }, mass: 1, paint: '#ff4fa0', look: { accent: '#00b8c4', spoiler: 'none', decal: 'none', wheels: 'steel', glow: '#00b8c4', number: 0 } },
+  { id: 'drake', name: 'Drake', kind: 'Actual dragon', price: 0, prize: 'mayhem', stats: { speed: 0.97, accel: 0.88, grip: 0.85, boost: 0.98 }, gift: ['wheels:star'], mass: 1.15, len: 5, paint: '#e3261b', look: { accent: '#ffc800', finish: 'candy', spoiler: 'none', decal: 'none', wheels: 'star', rim: '#ffc800', number: 0 } },
 ];
 export const UPGRADES = [
   { id: 'engine', name: 'Motor', stat: 'speed', info: 'Top speed' },

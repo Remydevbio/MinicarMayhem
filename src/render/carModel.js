@@ -8,6 +8,7 @@ import SPECS from '../data/carSpecs.json';
 const SURF = {
   paint: ['#ffffff', 0.3, 0, 0, 1], accent: ['#ffffff', 0.3, 0, 0, 2], rim: ['#ffffff', 0.22, 0.9, 0, 3], glass: ['#0a0d12', 0.05, 0.2, 0, 0], trim: ['#131416', 0.6, 0, 0, 0],
   chrome: ['#e6e7ea', 0.12, 1, 0, 0], head: ['#fff3d8', 0.2, 0, 1.6, 0], tail: ['#ff1a10', 0.3, 0, 1, 4], rubber: ['#0e0e10', 0.85, 0, 0, 0], yellow: ['#ffc400', 0.3, 0, 0, 0], orange: ['#ff6a00', 0.35, 0, 1.4, 0], white: ['#f4f1ea', 0.5, 0, 0, 0], gold: ['#ffb52e', 0.2, 1, 0, 0], siren: ['#2a6bff', 0.2, 0, 2.6, 0],
+  toast: ['#dca05a', 0.8, 0, 0, 0], crust: ['#8a4b1d', 0.8, 0, 0, 0], lava: ['#ff4a10', 0.4, 0, 2.2, 0], cyan: ['#19e3ff', 0.3, 0, 2, 0], skin: ['#7fd14a', 0.5, 0, 0, 0],
 };
 // Full models are one file per car and only fetched when that car is shown; the light set covers all of them.
 const nodes = {}, files = {}; let lite = null;

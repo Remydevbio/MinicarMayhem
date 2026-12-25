@@ -211,6 +211,80 @@ def stomper():
     P += [tube([(-.7, .68, 2.12), (.7, .68, 2.12)], .055, CHROME)] + [o for x in (-.45, -.15, .15, .45) for o in lamp(x, -.6, 2.24, .1)] + axle(-1.4, .68, .95, .09) + axle(1.42, .68, .95, .09) + [sphere((0, y, .68), (.2, .2, .2), ORA if 0 else CHROME, 16, 10) for y in (-1.42, 1.4)] + mirrors(.72, .84, 1.64, TRIM)
     return P, dict(axles=(-1.4, 1.42), wr=.68, track=1.04, ww=.62, spoiler=(-1.95, 1.58, .8), roof=(0, 2.06), hood=(1.45, 1.5), engine=(1.45, 1.5), front=(2.12, .98), tail=(-2.12, 1.0), side=.98, num=(.05, 1.2))
 
+# boss cars, won in the cups. Extra toy colours only they use
+TOAST = mat('toast', hexc('#dca05a'), .8); CRUST = mat('crust', hexc('#8a4b1d'), .8); LAVA = mat('lava', hexc('#ff4a10'), .4, emit=4); CYAN = mat('cyan', hexc('#19e3ff'), .3, emit=3); SKIN = mat('skin', hexc('#7fd14a'), .5)
+def wells(o, axles, wr, w):
+    for a in axles:
+        for s in (-1, 1): cut(o, lathe([(wr * 1.16, 0), (wr * 1.16, 2)], TRIM, 40, (s * (w - .46), -a, wr), 'X', scale=(s, 1, 1)))
+    shade(o, 42); return o
+
+def toastmaster():
+    ax = (-1.15, 1.2); P = [wells(rbox((0, 0, .95), (1.98, 3.6, 1.3), PAINT, .44, 6), ax, .42, .99), rbox((0, 0, .31), (1.8, 3.5, .16), TRIM, .06)]
+    P += [rbox((0, 0, .66), (2.02, 1.5, .07), CHROME, .03, 3), rbox((0, .1, 1.585), (1.5, 2.62, .05), CHROME, .02, 2)]
+    for x in (-.4, .4): P += [rbox((x, .1, 1.6), (.42, 2.4, .05), TRIM, .02), rbox((x, .1, 1.78), (.24, 1.98, .84), CRUST, .11, 4), rbox((x, .1, 1.78), (.262, 1.8, .7), TOAST, .1, 4)] + [rbox((x, .1 + s * .52, 2.12), (.24, 1.02, .34), CRUST, .11, 4) for s in (-1, 1)] + [rbox((x, .1 + s * .5, 2.1), (.262, .9, .26), TOAST, .1, 4) for s in (-1, 1)]
+    P += [rbox((0, -1.66, 1.16), (1.5, .32, .46), GLASS, .13, 4, (.12, 0, 0)), rbox((0, 1.84, 1.02), (.1, .06, .6), TRIM, .02), rbox((0, 1.92, 1.2), (.56, .2, .15), ACC, .06, 4)] + lamp(.62, 1.79, .66, .15) + lamp(-.62, 1.79, .66, .15)
+    P += [rbox((x, -1.82, .62), (.05, .04, .3), CHROME, .015) for x in np.linspace(-.3, .3, 7)] + [rbox((s * .68, 1.82, .62), (.3, .05, .14), TAIL, .03) for s in (-1, 1)] + [lathe([(0, .07), (.15, .06), (.17, 0)], ACC, 20, (s * .985, 1.0, 1.15), 'X', scale=(s, 1, 1)) for s in (-1, 1)] + pipes(-1.86, .32, (-.5, .5), .07)
+    return P, dict(axles=ax, wr=.42, track=.88, ww=.36, spoiler=(-1.62, 1.5, .72), roof=(1.3, 1.55), hood=(1.3, 1.5), engine=(-1.5, 1.5), front=(1.86, .42), tail=(-1.88, .4), side=1.0, num=(-.02, .98))
+
+def sleigher():
+    ax = (-1.35, 1.35); P = body([(-2.1, .82, .5, 1.42, 4), (-1.95, .92, .4, 1.5, 4), (-1.2, .95, .3, 1.34, 4), (-.3, .93, .27, .96, 4), (.8, .86, .29, .86, 4), (1.7, .7, .34, .98, 3.4), (2.15, .46, .5, 1.2, 3), (2.32, .3, .72, 1.24, 2.6)], ax, .42, .1, .03, .95)
+    fur = lambda pts, r=.1: tube(pts, r, WHITE, 12)
+    P += [fur([(-.86, 2.0, 1.42), (-.5, 2.08, 1.52), (.5, 2.08, 1.52), (.86, 2.0, 1.42)], .13)] + mirror(lambda s: [fur([(s * .86, 2.0, 1.42), (s * .93, 1.2, 1.32), (s * .92, .3, .98), (s * .84, -.8, .88)], .1)])
+    curl = lambda s: tube([(s * 1.1, 2.3, .34), (s * 1.12, 1.9, .2), (s * 1.12, 0, .18), (s * 1.1, -1.9, .2), (s * 1.02, -2.5, .42), (s * .98, -2.68, .8), (s * .96, -2.5, 1.12), (s * .96, -2.24, 1.1), (s * .96, -2.16, .92), (s * .96, -2.3, .82)], .065, GOLD, 12)
+    P += mirror(lambda s: [curl(s)] + [tube([(s * .8, y, .5), (s * 1.1, y, .2)], .045, GOLD, 8) for y in (.62, -.35)] + lamp(s * .5, 2.2, .86, .13))
+    P += [sphere((0, -2.42, 1.08), (.17, .17, .17), TAIL, 18, 12), rbox((0, -.62, 1.04), (1.3, .08, .46), GLASS, .035, 2, (-.4, 0, 0)), rbox((0, .62, .98), (1.3, .5, .5), TRIM, .14, 4), rbox((0, .84, 1.24), (1.3, .16, .66), TRIM, .07, 4)]
+    for x, y, w, h, m, r in ((-.42, 1.42, .66, .62, YEL, TAIL), (.4, 1.5, .6, .86, ACC, GOLD), (-.05, 1.3, .5, 1.1, BLUE, WHITE)): P += [rbox((x, y, 1.2 + h / 2), (w, w, h), m, .04), rbox((x, y, 1.2 + h / 2), (w * .2, w + .02, h + .02), r, .01), rbox((x, y, 1.2 + h / 2), (w + .02, w * .2, h + .02), r, .01)] + [sphere((x + d * .1, y, 1.24 + h), (.12, .06, .07), r, 10, 8) for d in (-1, 1)]
+    P += mirror(lambda s: [tube([(s * .2, -2.1, 1.2), (s * .36, -2.0, 1.6), (s * .62, -1.94, 1.86)], [.05, .042, .02], CRUST, 8), tube([(s * .36, -2.0, 1.6), (s * .3, -2.05, 1.92)], [.038, .016], CRUST, 8), tube([(s * .5, -1.96, 1.76), (s * .52, -2.02, 2.04)], [.03, .014], CRUST, 8), rbox((s * .55, 2.11, .8), (.34, .06, .16), TAIL, .03)]) + pipes(-2.12, .5, (-.42, .42), .08)
+    return P, dict(axles=ax, wr=.42, track=.9, ww=.34, spoiler=(-1.95, 1.56, .78), roof=(-.75, 1.52), hood=(1.0, .88), engine=(1.02, .86), front=(2.42, .5), tail=(-2.14, .5), side=1.0, num=(-.15, .64))
+
+def chomper():
+    ax = (-1.3, 1.25); K = [(-2.62, .1, .6, .98, 2.2), (-2.0, .44, .42, 1.1, 2.4), (-1.1, .84, .25, 1.24, 2.7), (0, .95, .2, 1.3, 2.8), (1.0, .92, .2, 1.16, 2.7), (1.9, .7, .28, .98, 2.5), (2.4, .4, .42, .86, 2.2), (2.6, .12, .56, .74, 2)]
+    P = body(K, ax, .42, .07, 0, .92); B = body([(u, w * 1.012 + .004, zb - .02, zb + (zt - zb) * .36, n) for u, w, zb, zt, n in K], ax, .42, .07, 0, 1, WHITE); P += B
+    P += cabin([(-.75, .56, .3, 1.16, 1.2), (-.2, .62, .44, 1.22, 1.55), (.4, .6, .44, 1.18, 1.56), (1.1, .46, .3, 1.04, 1.1)], (.1, .92), (.5, .97), (.04, .2), (), 2.6)
+    P += [plate([(-.62, 1.2), (-1.18, 2.12), (-1.4, 2.1), (-1.36, 1.6), (-1.56, 1.12)], 0, .1, PAINT), plate([(-2.2, .92), (-2.92, 1.72), (-3.1, 1.7), (-2.84, .92), (-3.0, .4), (-2.86, .36), (-2.2, .74)], 0, .09, PAINT)]
+    P += mirror(lambda s: [rbox((s * 1.2, -.12, .52), (.62, .52, .06), PAINT, .025, 2, (0, s * .42, s * .5), taper=(.6, .5)), sphere((s * .56, -1.98, .92), (.12, .16, .13), WHITE, 16, 12), sphere((s * .645, -2.03, .94), (.055, .08, .07), TRIM, 12, 8)] + [rbox((s * .925, -.62 - .16 * i, .78), (.05, .05, .3), TRIM, .015, 1, (.25, 0, 0)) for i in range(3)])
+    P += [sphere((0, -2.1, .5), (.56, .5, .17), TAIL, 24, 12)] + [obj('t', [(x - .06, y - .02, .5 + d * .12), (x + .06, y - .02, .5 + d * .12), (x, y - .06, .5 - d * .05), (x - .06, y + .07, .5 + d * .12), (x + .06, y + .07, .5 + d * .12), (x, y + .01, .5 - d * .05)], [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)], WHITE, 10) for d in (1, -1) for x in np.linspace(-.42, .42, 7) for y in (-2.12 - .47 * math.sqrt(max(0, 1 - (x / .58) ** 2)),)]
+    P += mirror(lambda s: [rbox((s * .34, 2.18, .8), (.16, .1, .09), TAIL, .03, 2, (0, 0, s * .5))]) + pipes(-1.98, .42, (-.2, .2), .08)
+    return P, dict(axles=ax, wr=.42, track=.87, ww=.36, spoiler=(-1.75, 1.06, .56), roof=(.1, 1.54), hood=(1.5, 1.0), engine=(-1.0, 1.2), front=(2.56, .3), tail=(-2.1, .46), side=1.0, num=(-.1, .68))
+
+def saucer():
+    ax = (-1.35, 1.35); sc = (1.0, 2.1, 1)
+    P = [lathe([(0, .3), (.5, .3), (.86, .42), (1.0, .62), (.97, .7), (.7, .88), (.44, .98), (0, 1.0)], PAINT, 72, scale=sc, smooth=60), lathe([(.985, .56), (1.03, .62), (.985, .68)], CHROME, 72, scale=sc, cap=False), lathe([(.72, .872), (.66, .915), (.6, .93)], ACC, 60, scale=sc, cap=False), lathe([(0, .2), (.4, .22), (.55, .34)], TRIM, 40, scale=sc)]
+    P += [lathe([(.52, .95), (.56, 1.0), (.5, 1.05)], CHROME, 48, scale=(1, 1.35, 1), cap=False), sphere((0, 0, 1.0), (.5, .68, .62), GLASS, 36, 20)] + [sphere((.86 * math.cos(a), .86 * 2.1 * math.sin(a), .81), (.075, .1, .06), (HEAD, CYAN)[i % 2], 12, 8) for i, a in enumerate(np.linspace(0, 2 * math.pi, 18, endpoint=False))]
+    P += [tube([(0, .1, 1.6), (0, .16, 2.0)], .025, CHROME, 8), sphere((0, .17, 2.05), (.085, .085, .085), CYAN, 14, 10)]
+    for a in ax:
+        for s in (-1, 1): f = sphere((s * .86, -a, .52), (.3, .7, .42), PAINT, 28, 18); cut(f, lathe([(.485, -1), (.485, 1)], TRIM, 36, (s * .98, -a, .42), 'X')); P += [f, rbox((s * .56, -a, .46), (.6, .16, .12), CHROME, .03)]
+    P += mirror(lambda s: [plate([(-1.35, .9), (-1.95, 1.42), (-2.12, 1.4), (-1.95, .74)], s * .62, .07, ACC), rbox((s * .3, 2.06, .62), (.3, .08, .1), TAIL, .03)] + lamp(s * .34, 2.04, .62, .1)) + [lathe([(.2, -.05), (.27, 0), (.24, .2), (.17, .2), (.15, 0), (0, 0)], CHROME, 24, (0, 2.0, .46), 'Y')]
+    return P, dict(axles=ax, wr=.42, track=.93, ww=.34, spoiler=(-1.72, .9, .6), roof=(.0, 1.6), hood=(1.3, .85), engine=(-1.15, .9), front=(2.1, .5), tail=(-2.18, .46), side=.98, num=(0, .62))
+
+def bit():
+    c = .25; ax = (-1.375, 1.375); P = []; M = dict(p=PAINT, a=ACC, g=GLASS, k=TRIM)
+    side = ['...pppppp.......', '...pgggpggp.....', '...pgggpgggp....', '.pppppppppppppp.', 'pppppppppppppppp', 'papapapapapapapa', 'apapapapapapapap', '.kkkkkkkkkkkkkk.']
+    for r, row in enumerate(side): # one slab per run of equal pixels, so the car stays light
+        z = 1.97 - r * c; hw = .78 if r < 3 else .98 if r < 7 else .8; i = 0
+        while i < len(row):
+            ch = row[i]; j = i + 1; u = (i - 7.5) * c * 1.1; well = r > 3 and min(abs(u - a) for a in ax) < .5
+            if ch == 'g' or (ch == 'p' and r < 5 and not well):
+                while j < len(row) and row[j] == ch and not (r > 3 and min(abs((j - 7.5) * c * 1.1 - a) for a in ax) < .5): j += 1
+            if ch != '.': n = j - i; P.append(rbox((0, -((i + j - 1) / 2 - 7.5) * c * 1.1, z), ((.5 if well else hw) * 2, c * 1.1 * n - .014, c - .014), M[ch], .014, 1))
+            i = j
+    for d in (-1, 1): P += [rbox((x, -d * 2.2, z), (.23, .07, .23), m, .012, 1) for x, z, m in [(s * x, z, HEAD if d > 0 else TAIL) for s in (-1, 1) for x, z in ((.82, .97), (.58, .97), (.82, 1.2 if d < 0 else .73))]] + [rbox((x, -d * 2.2, .72), (.23, .06, .2), TRIM, .012, 1) for x in (-.36, -.12, .12, .36)]
+    P += [rbox((0, -1.18, z), (1.3, .05, .22), GLASS, .012, 1) for z in (1.47,)] + [rbox((x, -1.45 + .16 * j, 1.36), (.15, .15, .05), CYAN, .01, 1) for j, row in enumerate(('.x.x.', 'xxxxx', 'xxxxx', '.xxx.', '..x..')) for x, q in zip(np.linspace(-.32, .32, 5), row[::-1]) if q == 'x']
+    P += [rbox((x, y, z), (d, d, d), m, .01, 1) for x, y, z, d, m in ((-.55, 2.45, 1.3, .2, PAINT), (.35, 2.6, 1.1, .16, CYAN), (.7, 2.42, 1.5, .14, ACC), (-.15, 2.78, 1.45, .12, CYAN), (.1, 2.5, 1.7, .18, PAINT))]
+    return P, dict(axles=ax, wr=.42, track=.86, ww=.36, spoiler=(-1.8, 1.36, .84), roof=(-.65, 2.1), hood=(1.3, 1.34), engine=(1.35, 1.34), front=(2.24, .46), tail=(-2.24, .42), side=.98, num=(0, .86))
+
+def drake():
+    ax = (-1.45, 1.4); P = body([(-2.4, .3, .4, .9, 2.6), (-1.9, .78, .28, 1.05, 3), (-1.2, .96, .2, 1.1, 3.4), (0, .86, .18, .92, 3.4), (1.2, .92, .2, .94, 3.4), (1.9, .74, .28, .84, 3), (2.3, .46, .4, .76, 2.6)], ax, .44, .1, .06, .84)
+    P += cabin([(-1.0, .6, .36, 1.02, 1.08), (-.5, .64, .46, .98, 1.36), (.1, .62, .46, .92, 1.36), (.95, .5, .34, .88, .92)], (.14, .92), (.55, .97), (.04, .24), (), 2.8)
+    P += [sphere((0, -2.2, .98), (.34, .62, .26), PAINT, 26, 16), sphere((0, -2.74, .92), (.24, .34, .17), PAINT, 22, 14), sphere((0, -2.5, .72), (.25, .56, .1), PAINT, 22, 12), sphere((0, -2.62, .8), (.19, .36, .07), LAVA, 18, 10)]
+    P += [lathe([(.05, 0), (0, .14)], WHITE, 8, (x, y, .87), 'Z', scale=(1, 1, -1)) for x, y in ((-.17, -2.94), (.17, -2.94), (-.2, -2.74), (.2, -2.74), (-.22, -2.54), (.22, -2.54))]
+    P += mirror(lambda s: [tube([(s * .2, -1.98, 1.16), (s * .34, -1.72, 1.42), (s * .36, -1.4, 1.52), (s * .28, -1.12, 1.46)], [.085, .07, .045, .012], WHITE, 10), sphere((s * .27, -2.36, 1.1), (.075, .13, .075), LAVA, 14, 10), rbox((s * .27, -2.34, 1.19), (.15, .34, .06), ACC, .025, 2, (.2, s * .35, 0)), sphere((s * .1, -3.02, 1.0), (.045, .06, .04), TRIM, 10, 8)])
+    wing = lambda s: [tube([(s * .72, .5, 1.0), (s * 1.12, .75, 1.75), (s * 1.26, 1.7, 2.2)], [.07, .055, .03], ACC, 10)] + [tube([(s * 1.12, .75, 1.75), (s * 1.2, x, z)], [.045, .02], ACC, 8) for x, z in ((1.9, 1.62), (1.75, 1.12))] + [obj('w', [(s * a + d, y, z) for d in (0, .025) for a, y, z in ((.78, .62, 1.0), (1.12, .76, 1.74), (1.25, 1.68, 2.17), (1.17, 1.6, 1.78), (1.2, 1.88, 1.6), (1.1, 1.55, 1.36), (1.18, 1.74, 1.12), (.84, 1.2, .98))], [tuple(range(8)), tuple(range(8, 16))[::-1]] + [(i, i + 8, (i + 1) % 8 + 8, (i + 1) % 8) for i in range(8)], ORA, 20)]
+    P += mirror(wing) + [obj('sp', [(-.045, y - .13, z), (.045, y - .13, z), (.045, y + .17, z), (-.045, y + .17, z), (0, y + .15, z + h)], [(0, 1, 2, 3), (0, 4, 1), (1, 4, 2), (2, 4, 3), (3, 4, 0)], ACC, 10) for y, z, h in ((-1.62, 1.0, .22), (-1.25, .92, .24), (1.05, 1.04, .34), (1.45, 1.04, .36), (1.85, 1.0, .3))]
+    P += [tube([(0, 2.2, .72), (0, 2.7, .84), (0, 3.1, 1.1), (0, 3.3, 1.42)], [.26, .17, .1, .04], PAINT, 14), obj('tl', [(x, y, z) for x in (-.03, .03) for y, z in ((3.2, 1.3), (3.06, 1.62), (3.42, 1.86), (3.58, 1.52))], [(0, 1, 2, 3), (7, 6, 5, 4)] + [(i, i + 4, (i + 1) % 4 + 4, (i + 1) % 4) for i in range(4)], ACC, 10)]
+    P += mirror(lambda s: [rbox((s * .52, 2.16, .72), (.3, .1, .13), TAIL, .04, 2, (0, 0, s * .35)), rbox((s * .98, -.05, .42), (.05, 1.3, .1), LAVA, .02)] + lamp(s * .62, 1.98, .66, .1)) + pipes(-2.2, .4, (-.42, .42), .1)
+    return P, dict(axles=ax, wr=.44, track=.9, ww=.42, spoiler=(-1.95, 1.04, .62), roof=(-.2, 1.34), hood=(1.1, .92), engine=(-1.3, 1.08), front=(2.46, .34), tail=(-2.3, .44), side=1.02, num=(-.05, .56))
+
 def wheel(kind):
     """Unit wheel: radius 1, width 1 along X, outer face towards +X."""
     P = [lathe([(.62, -.5), (.86, -.5), (.97, -.42), (1., -.25), (1., .25), (.97, .42), (.86, .5), (.68, .5), (.64, .42)], RUBBER, 40, axis='X', smooth=30, cap=False)]
@@ -290,7 +364,7 @@ def parts():
     return D
 
 specs = {}
-CARS = [bolt, comet, bubble, dune, vapor, rocket, brute, deuce, duchess, loaf, stretch, apex, stomper, quarter]
+CARS = [bolt, comet, bubble, dune, vapor, rocket, brute, deuce, duchess, loaf, stretch, apex, stomper, quarter, toastmaster, sleigher, chomper, saucer, bit, drake]
 WHEELS = ('five', 'disc', 'mesh', 'steel', 'turbine', 'wire', 'star', 'whitewall', 'offroad')
 per = lambda v, i: v[i] if isinstance(v, tuple) else v
 if '--' in sys.argv: # -- out.png cars [-b] | -- out.png parts
@@ -303,7 +377,7 @@ if '--' in sys.argv: # -- out.png cars [-b] | -- out.png parts
         rbox((0, 2, -.05), (60, 40, .1), mat('ground', (.35, .37, .4), .5), 0); preview(os.path.join(ROOT, '.cache', A[0]), (0, -15, 15), (0, 1.2, .3), (1800, 1200), 48)
     else:
         [bpy.data.objects.remove(o) for v in ds.values() for o in v]
-        for i, fn in enumerate(CARS[6:] if 'all' not in A else CARS):
+        for i, fn in enumerate(CARS if 'all' in A else CARS[14:] if 'boss' in A else CARS[6:14]):
             P, sp = fn(); e = empty(fn.__name__); by_material(P, fn.__name__, e)
             for j, a in enumerate(sp['axles']):
                 for s in (-1, 1):
