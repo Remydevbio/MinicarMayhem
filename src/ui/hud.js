@@ -15,13 +15,13 @@ export function outline(track, size = 100, pad = 6) {
 export class Hud {
   constructor(root) {
     this.root = root;
-    root.innerHTML = `<div class="pos"><span class="disp p"></span><span class="of out"></span></div><div class="cc out"></div><div class="times out"><span class="lap"></span><b class="t"></b></div><canvas class="mini" width="256" height="256"></canvas><div class="dash"><span class="disp v">0</span><small class="out">km/h</small><div class="bar"><i></i></div></div><div class="chain"><b class="disp n"></b><span class="out w"></span><i></i></div><div class="say disp"></div><div class="tip"></div><div class="cnt disp"></div>`;
-    for (const k of ['p', 'of', 'cc', 'lap', 't', 'mini', 'v', 'bar', 'chain', 'say', 'tip', 'cnt']) this[k + 'El'] = root.querySelector('.' + k);
+    root.innerHTML = `<div class="pos"><span class="disp p"></span><span class="of out"></span></div><div class="cc out"></div><div class="times out"><span class="lap"></span><b class="t"></b></div><canvas class="mini" width="256" height="256"></canvas><div class="dash"><span class="disp v">0</span><small class="out">km/h</small><div class="bar"><i></i></div></div><div class="chain"><b class="disp n"></b><span class="out w"></span><i></i></div><div class="split out"></div><div class="say disp"></div><div class="tip"></div><div class="cnt disp"></div>`;
+    for (const k of ['p', 'of', 'cc', 'lap', 't', 'mini', 'v', 'bar', 'chain', 'split', 'say', 'tip', 'cnt']) this[k + 'El'] = root.querySelector('.' + k);
     this.fill = this.barEl.firstChild; this.c = {}; [this.chainN, this.chainW, this.chainBar] = this.chainEl.children;
   }
   set(k, v) { if (this.c[k] !== v) { this.c[k] = v; this[k + 'El'].textContent = v; } }
   begin(race, me, theme) {
-    this.c = {}; this.me = me; this.o = outline(race.track, 256, 16); this.path = new Path2D(this.o.d); this.cols = race.entrants.map((e) => e.look.paint); this.set('of', `/${race.entrants.length}`); this.root.hidden = false; this.sayEl.className = 'say disp'; this.tick = 0; this.chainEl.className = 'chain'; this.tip('');
+    this.c = {}; this.me = me; this.o = outline(race.track, 256, 16); this.path = new Path2D(this.o.d); this.cols = race.entrants.map((e) => e.look.paint); this.set('of', `/${race.entrants.length}`); this.root.hidden = false; this.root.classList.toggle('solo', race.solo); this.splitEl.innerHTML = ''; this.sayEl.className = 'say disp'; this.tick = 0; this.chainEl.className = 'chain'; this.tip('');
     const b = document.createElement('canvas'); b.width = b.height = 256; const x = b.getContext('2d'); x.lineJoin = x.lineCap = 'round'; x.lineWidth = 15; x.strokeStyle = '#1b1430'; x.stroke(this.path); x.lineWidth = 7; x.strokeStyle = '#fff4dc'; x.stroke(this.path); this.base = b;
   }
   replay(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
@@ -32,11 +32,16 @@ export class Hud {
   chain(what, n) { this.chainN.textContent = n > 1 ? `×${n}` : ''; this.chainW.textContent = what; this.chainEl.className = 'chain on'; this.replay(this.chainEl, 'hit'); }
   /** The chain is over: paid out, broken, or just a single move. */
   chainEnd(kind, text) { if (text) this.chainW.textContent = text; this.chainEl.className = `chain ${kind}`; }
+  /** Time trial: the gap to each ghost, minus is ahead. */
+  splits(list) {
+    const fresh = this.splitEl.childElementCount !== list.length; if (fresh) this.splitEl.innerHTML = list.map(() => '<span><i></i><em></em><b></b></span>').join('');
+    if (this.tick % 6 && !fresh) return; list.forEach((q, i) => { const [dot, name, gap] = this.splitEl.children[i].children; dot.style.background = q.color; name.textContent = q.name; gap.textContent = q.gap == null ? '' : `${q.gap < 0 ? '−' : '+'}${Math.abs(q.gap).toFixed(2)}`; gap.className = q.gap == null ? '' : q.gap < 0 ? 'up' : 'down'; });
+  }
   placeUp() { this.replay(this.pEl, 'pop'); }
   coin() { this.replay(this.ccEl, 'pop'); }
   lap(e, race) { const left = race.laps - e.lap + 1; if (left === 1) this.say('Final lap!', 'hot'); else if (left > 1) this.say(`Lap ${fmt(e.time)}`); }
   update(dt, race, me) {
-    const e = race.entrants[me], car = e.car, t = Math.max(0, e.finish ?? race.time);
+    const e = race.entrants[me], car = e.car, t = Math.max(0, race.solo ? (e.finish !== null ? e.laps.at(-1) : e.lap ? race.time - e.lapStart : 0) : e.finish ?? race.time);
     if (this.c.place !== e.place) { this.c.place = e.place; this.pEl.innerHTML = `${e.place}<sup>${ord(e.place)}</sup>`; }
     this.set('lap', `Lap ${Math.max(1, Math.min(race.laps, e.lap))}/${race.laps}`); this.set('t', fmt(t)); this.set('v', String(Math.round(Math.max(0, car.speed) * 3.6))); this.set('cc', String(e.coins));
     this.fill.style.transform = `scaleX(${car.boost.toFixed(3)})`; this.barEl.classList.toggle('hot', car.boosting);

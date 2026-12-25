@@ -12,7 +12,7 @@ npm run build        # static site in dist/, host it anywhere
 npm test             # simulation, track, shop and golden tests, about 5 seconds
 npm run test:ui      # plays the built game in a real browser, about 40 seconds
 npm run check        # both; run it before every commit
-npm run bake         # redraw the menu outlines after changing a track
+npm run bake         # redraw the menu outlines and reset the medal times after changing a track
 ```
 
 Browsers only offer WebGPU on secure origins. On a phone use `dev:phone` (accept the self-signed certificate) or any HTTPS host. Over plain HTTP the game still runs, on WebGL 2.
@@ -42,6 +42,8 @@ Drifting, air time, rolls, slipstreaming and coins fill the boost bar.
 Thirty tracks in nine worlds, three open at the start. Each new track you finish in the top 3 opens the next one.
 
 Coins come from pickups, clean drifts (longer and more sideways pays more, hitting the rail forfeits it), prize money and a bonus for the first win on a track. They buy 11 of the 14 cars, exposed engines, spoilers, exhausts, bumpers, wheels, toppers, finishes, decals and four upgrades. Parts and upgrades fit every car. Anything can be tried on before buying. Prices and payouts are in `src/data/garage.js`. Progress is stored in the browser.
+
+**Time trial:** switch on the track screen. Three flying laps alone, with your own best lap and the next medal driving along as ghosts and the gap to both on screen. Bronze, silver and gold laps pay 20, 40 and 80 coins once per track; laps set in races count too.
 
 ## Tests
 
