@@ -1,4 +1,4 @@
-import { F_GAP, F_STICKY, F_OPEN } from './trackBuilder.js';
+import { F_GAP, F_STICKY, F_OPEN, F_BUILT } from './trackBuilder.js';
 import { GROUND } from './car.js';
 import { rng, hash } from './rng.js';
 
@@ -41,7 +41,7 @@ function besides(track, s, first) {
 export function findSpots(track, kind, seed, want = 3) {
   const r = rng(seed), L = track.length, bend = kind === 'roll' ? 0.012 : 0.006, list = [];
   const fine = (s, soft) => {
-    for (let q = -20; q <= NEED[kind]; q += 4) { const i = track.index(s + q); if (track.flags[i] & (F_GAP | F_STICKY | F_OPEN) || Math.abs(track.kG[i]) > bend || track.N[i * 3 + 1] < (kind === 'roll' ? 0.85 : 0.95)) return false; }
+    for (let q = -20; q <= NEED[kind]; q += 4) { const i = track.index(s + q); if (track.flags[i] & (F_GAP | F_STICKY | F_OPEN | F_BUILT) || Math.abs(track.kG[i]) > bend || track.N[i * 3 + 1] < (kind === 'roll' ? 0.85 : 0.95)) return false; }
     if (kind !== 'roll') for (const p of track.pads) { const q = track.delta(p.s, s); if (q > -p.len - 8 && q < NEED[kind] + 8) return false; }
     for (const g of track.gaps) { const a = track.delta(g.from, s), b = track.delta(s, g.to); if ((a > 0 && a < NEED[kind] + (soft ? 45 : 110)) || (b > 0 && b < (soft ? 80 : 130))) return false; }
     return true;
@@ -80,9 +80,9 @@ export class Live {
     const { was } = this; was.clear(); for (const it of items) was.set(it.id, it.d);
     items.length = 0; for (const [i, sp] of spots.entries()) if (sp.t >= 0) this._place(sp, i, race.time);
     for (const it of items) { it.vd ??= was.has(it.id) && def.kind !== 'swipe' ? clamp((it.d - was.get(it.id)) / dt, -14, 14) : 0; it.vs = def.kind === 'roll' ? def.v : 0; }
-    if (items.length) this._hits(race);
+    if (items.length) strike(race, track, items);
   }
-  _add(sp, i, k, s, d, r, hs, hot, x = {}) { this.items.push({ id: i * 8 + k, sp, s: this.track.wrap(s), d, lo: d - r * 0.82, hi: d + r * 0.82, hs, hot, ...x }); }
+  _add(sp, i, k, s, d, r, hs, hot, x = {}) { this.items.push({ id: i * 8 + k, sp, s: this.track.wrap(s), d, lo: d - r * 0.82, hi: d + r * 0.82, hs, hot, what: this.def.what, ...x }); }
   _place(sp, i, time) {
     const { def, track } = this, hw = track.hw[track.index(sp.s)], t = sp.t, more = this.final(sp);
     if (def.kind === 'roll') for (let k = 0; k < (more ? 2 : 1); k++) {
@@ -105,19 +105,20 @@ export class Live {
       this._add(sp, i, k, sp.s + k * 18, d, def.r, 1.5, t > 0.4, { grow: clamp(t / 0.4, 0, 1), warn: true, dir: ph - Math.floor(ph) < 0.5 ? 1 : -1, vd: (ph - Math.floor(ph) < 0.5 ? 4 : -4) * A / (step ? 5.2 : 4.4) });
     }
   }
-  _hits(race) {
-    for (const e of race.entrants) {
-      const { car } = e; if (car.mode !== GROUND) continue;
-      for (const it of this.items) {
-        if (!it.hot) continue;
-        const q = this.track.delta(it.s, car.s), near = Math.max(it.lo - car.d, car.d - it.hi) - car.k.wid / 2;
-        if (Math.abs(q) > it.hs + car.k.len / 2) continue;
-        if (near > 0) { if (near < 1.3 && e.brush !== it.id && car.vx > 45) { e.brush = it.id; race.nearMiss(e); } continue; }
-        if (car.ghostT > 0) continue;
-        const away = Math.sign(car.d - (it.lo + it.hi) / 2) || 1; e.brush = it.id;
-        race.events.push({ t: 'hit', slot: e.slot, what: this.def.what, v: car.vx }); race.dropCombo(e);
-        car.vx = Math.max(24, car.vx * 0.52); car.vy += away * 11; car.ghostT = 1.1; e.stats.hits = (e.stats.hits ?? 0) + 1; break;
-      }
+}
+/** Cars that touch something hot lose speed and their combo; a narrow miss counts for the player. */
+export function strike(race, track, items) {
+  for (const e of race.entrants) {
+    const { car } = e; if (car.mode !== GROUND) continue;
+    for (const it of items) {
+      if (!it.hot) continue;
+      const q = track.delta(it.s, car.s), near = Math.max(it.lo - car.d, car.d - it.hi) - car.k.wid / 2;
+      if (Math.abs(q) > it.hs + car.k.len / 2) continue;
+      if (near > 0) { if (near < 1.3 && e.brush !== it.id && car.vx > 45) { e.brush = it.id; race.nearMiss(e); } continue; }
+      if (car.ghostT > 0) continue;
+      const away = Math.sign(car.d - (it.lo + it.hi) / 2) || 1; e.brush = it.id;
+      race.events.push({ t: 'hit', slot: e.slot, what: it.what, v: car.vx }); race.dropCombo(e);
+      car.vx = Math.max(24, car.vx * 0.52); car.vy += away * 11; car.ghostT = 1.1; e.stats.hits = (e.stats.hits ?? 0) + 1; break;
     }
   }
 }

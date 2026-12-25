@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { F_GAP, F_OPEN, makeFrame } from '../sim/trackBuilder.js';
 import { buildCar } from './carModel.js';
+import { TrackParts } from './trackParts.js';
 
 const col = (h) => new THREE.Color(h), M = new THREE.Matrix4(), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), SIZE = 8.6;
 // strips across the road: x0, y0, x1, y1 (x in half widths plus an offset), normal, what it is
@@ -9,7 +10,7 @@ const STRIPS = [[-1, 1.8, 0, 1, -1.8, 0, 0, 1, 'deck'], [-1, 0, 0, -1, 1.8, 0, 0
 /** The track as a toy on the table: light enough to rebuild after every change, with pieces that light up and a car doing laps. */
 export class TrackModel {
   constructor() {
-    this.group = new THREE.Group(); this.body = new THREE.Group(); this.group.add(this.body); this.group.visible = false; this.s = 0; this.f = makeFrame();
+    this.group = new THREE.Group(); this.body = new THREE.Group(); this.group.add(this.body); this.group.visible = false; this.s = 0; this.clock = 0; this.f = makeFrame(); this.parts = new TrackParts(); this.body.add(this.parts.group);
     this.mat = new THREE.MeshPhysicalNodeMaterial({ vertexColors: true, roughness: 0.35, clearcoat: 0.5, side: THREE.DoubleSide }); this.post = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.4 }); this.table = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.75 });
     const disc = new THREE.Mesh(new THREE.CylinderGeometry(SIZE + 0.7, SIZE + 0.9, 0.35, 72), this.table), rim = new THREE.Mesh(new THREE.CylinderGeometry(SIZE + 1, SIZE + 1.1, 0.2, 72), new THREE.MeshPhysicalNodeMaterial({ color: '#1b1430', roughness: 0.4 })); disc.position.y = 0.17; rim.position.y = 0.1; disc.receiveShadow = rim.receiveShadow = true; this.group.add(disc, rim);
     this.posts = new THREE.InstancedMesh(new THREE.CylinderGeometry(1.1, 1.5, 1, 8), this.post, 260); this.posts.castShadow = true; this.posts.frustumCulled = false; this.posts.count = 0; this.body.add(this.posts);
@@ -26,7 +27,7 @@ export class TrackModel {
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Q, 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(P.length), 3)); g.setIndex(idx); g.computeBoundingSphere(); g.computeBoundingBox();
     if (this.road) { this.road.geometry.dispose(); this.road.geometry = g; } else { this.road = new THREE.Mesh(g, this.mat); this.road.castShadow = this.road.receiveShadow = true; this.road.frustumCulled = false; this.body.add(this.road); }
-    this._posts(); this.post.color.set(theme.post); this.table.color.set(theme.night ? theme.under : theme.floor.tint).lerp(col(theme.fog), 0.55);
+    this._posts(); this.parts.set(track, theme); this.post.color.set(theme.post); this.table.color.set(theme.night ? theme.under : theme.floor.tint).lerp(col(theme.fog), 0.55);
     const c = g.boundingBox.getCenter(A), far = Math.max(g.boundingBox.max.x - c.x, g.boundingBox.max.z - c.z) * 1.12, k = this.k = Math.min(0.034, (SIZE * 0.93) / Math.max(far, Math.hypot(far, 40))); this.body.scale.setScalar(k); this.body.position.set(-c.x * k, 0.36, -c.z * k);
     track.at(2, this.f); this._stand(this.gate, 1.4); this.s = Math.min(this.s, track.length - 1); this.group.visible = true;
   }
@@ -47,5 +48,5 @@ export class TrackModel {
   car(look) { if (this.toy) { this.body.remove(this.toy.group); this.toy.dispose(); } this.toy = buildCar(look, { lite: true }); this.body.add(this.toy.group); }
   /** The piece under a ray, or null when it misses the road. */
   pick(ray) { const h = this.road && ray.intersectObject(this.road, false)[0]; return h ? this.pieceAt(Math.floor(h.face.a / (STRIPS.length * 2)) * this.step * this.track.ds) : null; }
-  update(dt) { if (!this.track || !this.toy) return; this.s = (this.s + dt * 120) % this.track.length; this.track.at(this.s, this.f); this._stand(this.toy.group, 2.8); this.toy.update(dt, { speed: 60, steer: 0, slip: 0, boosting: false }); }
+  update(dt) { if (!this.track || !this.toy) return; this.parts.update(this.clock += dt); this.s = (this.s + dt * 120) % this.track.length; this.track.at(this.s, this.f); this._stand(this.toy.group, 2.8); this.toy.update(dt, { speed: 60, steer: 0, slip: 0, boosting: false }); }
 }
