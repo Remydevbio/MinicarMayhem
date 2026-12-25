@@ -4,6 +4,7 @@ import { getTrack } from './tracks.js';
 import { rng, hash } from './rng.js';
 import { tune, COIN, DRIFTS, COMBO_TIME, comboPay } from '../data/garage.js';
 import { F_GAP, F_STICKY } from './trackBuilder.js';
+import { Live } from './live.js';
 
 export const TICK = 1 / 120;
 export const COUNTDOWN = 3.6;
@@ -11,10 +12,10 @@ export const COUNTDOWN = 3.6;
 /**
  * One race. Entrants: { id, name, kind: 'local' | 'ai' | 'remote', look, levels, skill? }.
  * Feed `inputs[slot]` for local/remote entrants, call step() at TICK. Holds no rendering state,
- * so a server or a peer can run exactly the same object.
+ * so a server or a peer can run exactly the same object. `live: false` keeps the room still.
  */
 export class Race {
-  constructor({ trackId, entrants, seed = 1, laps }) {
+  constructor({ trackId, entrants, seed = 1, laps, live = true }) {
     const { def, track } = getTrack(trackId);
     this.def = def; this.track = track; this.laps = laps ?? def.laps; this.seed = seed; this.tick = 0;
     const rand = rng(seed ^ hash(trackId));
@@ -40,6 +41,7 @@ export class Race {
         this.coins.push({ s: cs, d: d + curve * q, t: 0 });
       }
     }
+    this.live = live ? new Live(track, def.theme, def.id, { laps: this.laps }) : null;
   }
 
   get time() { return this.tick * TICK - COUNTDOWN; }
@@ -47,13 +49,13 @@ export class Race {
   get humans() { return this.entrants.filter((e) => e.kind !== 'ai'); }
 
   step() {
-    const dt = TICK, live = this.started, cars = this.entrants.map((e) => e.car);
+    const dt = TICK, live = this.started, room = this.live?.items, cars = this.entrants.map((e) => e.car);
     this.tick++;
     const lead = Math.max(...this.humans.map((e) => e.progress), -1e9);
     for (const e of this.entrants) {
       const { car } = e, inp = this.inputs[e.slot]; this._start(e, inp);
       if (!live) continue;
-      if (e.kind === 'ai' || e.finish !== null) e.ai.drive(car, inp, cars, dt);
+      if (e.kind === 'ai' || e.finish !== null) e.ai.drive(car, inp, cars, dt, room);
       if (e.kind === 'ai') {
         // rubber band: subtle, bounded, and never on the human
         const gap = this.humans.length ? e.progress - lead : 0;
@@ -75,7 +77,7 @@ export class Race {
       if (e.finish === null) { this._drift(e); this._combo(e); }
       this._laps(e);
     }
-    if (live) { this._contacts(cars); this._draft(cars); this._coins(); this._passes(); }
+    if (live) { this._contacts(cars); this._draft(cars); this._coins(); this._passes(); this.live?.step(this, dt); }
     this._places();
   }
 
@@ -190,15 +192,17 @@ export class Race {
 
   /** Compact binary state, see net/protocol.js. */
   snapshot() {
-    const n = this.entrants.length, stride = Car.SIZE + 3, a = new Float32Array(2 + n * stride);
+    const n = this.entrants.length, stride = Car.SIZE + 3, room = this.live?.spots ?? [], a = new Float32Array(2 + n * stride + room.length * 2);
     a[0] = this.tick; a[1] = n;
     this.entrants.forEach((e, i) => { let o = e.car.write(a, 2 + i * stride); a[o++] = e.progress; a[o++] = e.lap; a[o] = e.finish ?? -1; });
+    room.forEach((q, i) => a.set([q.t, q.lap], 2 + n * stride + i * 2));
     return a;
   }
   applySnapshot(a) {
     const n = a[1], stride = Car.SIZE + 3;
     this.tick = a[0];
     for (let i = 0; i < n; i++) { const e = this.entrants[i]; let o = e.car.read(a, 2 + i * stride); e.progress = a[o++]; e.lap = a[o++]; e.finish = a[o] < 0 ? null : a[o]; }
+    this.live?.spots.forEach((q, i) => { q.t = a[2 + n * stride + i * 2]; q.lap = a[3 + n * stride + i * 2]; });
     this._places();
   }
 }

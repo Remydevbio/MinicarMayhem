@@ -34,6 +34,7 @@ Drifting, air time, rolls, slipstreaming and coins fill the boost bar.
 
 - **Perfect start:** press boost exactly on GO. Too early and the chance is gone.
 - **Chains:** drifts, finished rolls, clean landings and near misses within three seconds of each other form a chain that pays more the longer it gets. A hard hit, a crash or landing upside down breaks it.
+- **Rooms that come alive:** a cat swipes at the road, a toaster fires, balls, tyres and snowballs roll in, crabs and invaders cross, fireballs and meteors land. The first lap is calm, the last one has it all, and in the volcano the lava rises. There is always a warning and always a free side; a hit costs speed and your chain, never the race.
 - **Knocks:** spoilers, toppers and bumpers pop off in hard hits, and wheels too when you leave the track. They click back on by themselves and cost nothing.
 
 ## Progression
