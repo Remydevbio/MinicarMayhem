@@ -19,6 +19,10 @@ npm test
 
 Finding a layout that closes without collisions by hand is slow. Write a sketch in `tools/dev/layouts.txt` with `~` before the numbers that may bend and run `node tools/dev/find-layouts.mjs 40 <id>`; it also races each candidate and prints the best to `.cache/layouts.json`. Full-width decks need loops shifted by 20 or more.
 
+## Ghosts and medals
+
+`src/sim/ghost.js`: `Recorder` keeps the fastest lap of one entrant as positions (20 a second, about 10 kB of text), `Ghost` plays it back and tells the gap at any distance. Positions instead of inputs, because browsers may differ in the last bit of `Math.sin`. The best lap of every race and time trial is stored per track under `minicar-ghost-<track>`. Medal ghosts are the reference lap (`referenceLap`, a tidy computer lap in a stock Comet) stretched to the medal time. `src/data/medals.json` holds those lap times; a test fails when they are out of date.
+
 ## Room moments
 
 `src/sim/live.js` holds them: `MOMENTS` maps a world to a kind (`roll`, `drop`, `swipe`, `cross`), `findSpots` picks calm straights, and `Live.step` places the dangers in track coordinates and applies hits. They are part of the simulation and of the snapshot, so all peers see the same thing. `src/render/live.js` only draws `race.live`. Rules the tests hold on to: nothing on lap one, everything on the last lap, a warning first, more than 3.4 units of free road at any time, no crash from a hit. `new Race({ live: false })` switches them off, which the golden lap times rely on.

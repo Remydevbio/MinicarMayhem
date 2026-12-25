@@ -61,6 +61,11 @@ export const DRIFTS = [[1.0, 6, 'Nice drift'], [2.2, 15, 'Great drift'], [3.8, 3
 /** Chained moves (drifts, rolls, near misses, a perfect start) pay together once the chain ends, and nothing if it breaks. */
 export const COMBO_TIME = 3;
 export const comboPay = (n) => (n < 2 ? 0 : [4, 8, 14, 22, 32][n - 2] ?? Math.min(60, 32 + 6 * (n - 6)));
+/** Lap medals: name, time as a share of the track's reference lap, coins (once per track), colour. */
+export const MEDALS = [['Bronze', 1.04, 20, '#f0a067'], ['Silver', 0.97, 40, '#dfe6f2'], ['Gold', 0.9, 80, '#ffc914']];
+export const medalTimes = (ref) => MEDALS.map(([, k]) => Math.ceil(ref * k * 20) / 20);
+/** How many of the medals a best lap is worth. */
+export const medalFor = (ref, best) => (best == null || !ref ? 0 : medalTimes(ref).filter((t) => best <= t).length);
 const PRIZE = [320, 230, 170, 110, 80, 60, 50, 40];
 export const prize = (place, stars = 1) => Math.round(((PRIZE[place - 1] ?? 40) * (1 + 0.1 * (stars - 1))) / 5) * 5;
 export const FIRST_WIN = 100; // once per track

@@ -33,7 +33,7 @@ test('saves from the first version keep coins, cars, tracks, upgrades and the ol
   const l = s.look(); assert.equal(l.engine, 'blower'); assert.equal(l.topper, 'none'); assert.equal(l.paint, '#ffffff'); assert.equal(l.exhaust, 'none');
 });
 test('results pay by place and track, with one bonus for the first win', async () => {
-  const s = await load({}), t = TRACKS[0], a = s.result(t, 1, 20, 30), b = s.result(t, 1, 21, 0);
+  const s = await load({}), t = TRACKS[0], a = s.result(t, 1, 40, 30), b = s.result(t, 1, 41, 0); // too slow for a lap medal
   assert.equal(a.earned, prize(1) + FIRST_WIN + 30); assert.equal(b.earned, prize(1)); assert.equal(a.record, true); assert.equal(b.record, false); assert.equal(s.coins, a.earned + b.earned);
   assert.ok(prize(1, 5) > prize(1, 1) && prize(1) > prize(2) && prize(8) > 0);
 });

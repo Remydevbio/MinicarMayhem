@@ -1,8 +1,9 @@
 import { TRACKS, unlockedCount } from './sim/tracks.js';
-import { defaultCar, fixLook, CHASSIS, UPGRADES, partPrice, chassis, prize, FIRST_WIN } from './data/garage.js';
-const KEY = 'minicar-mayhem-v1';
+import { defaultCar, fixLook, CHASSIS, UPGRADES, partPrice, chassis, prize, FIRST_WIN, MEDALS, medalFor } from './data/garage.js';
+import REFS from './data/medals.json' with { type: 'json' };
+const KEY = 'minicar-mayhem-v1', GHOST = 'minicar-ghost-';
 const fresh = () => ({
-  coins: 0, podiums: {}, best: {}, owned: CHASSIS.filter((c) => !c.price).map((c) => c.id), parts: [], cars: {}, tuned: {}, current: 'bolt', last: TRACKS[0].id, perfect: 0,
+  coins: 0, podiums: {}, best: {}, owned: CHASSIS.filter((c) => !c.price).map((c) => c.id), parts: [], cars: {}, tuned: {}, current: 'bolt', last: TRACKS[0].id, perfect: 0, medalPaid: {},
   settings: { quality: 'auto', music: 0.5, sfx: 0.8, tilt: false, autoGas: matchMedia('(pointer: coarse)').matches, shake: true },
 });
 export class Save {
@@ -14,7 +15,7 @@ export class Save {
     for (const id of Object.keys(this.cars)) this.cars[id] = fixLook({ ...defaultCar(id), ...this.cars[id] });
   }
   write() { try { localStorage.setItem(KEY, JSON.stringify({ ...this })); } catch { /* as above */ } }
-  reset() { Object.assign(this, fresh()); this.write(); }
+  reset() { Object.assign(this, fresh()); this.write(); try { for (const t of TRACKS) localStorage.removeItem(GHOST + t.id); } catch { /* as above */ } }
   look(id = this.current) { return { ...defaultCar(id), ...this.cars[id], chassis: id }; }
   setLook(patch) { this.cars[this.current] = { ...this.look(), ...patch }; this.write(); }
   lv() { return this.tuned; }
@@ -24,15 +25,26 @@ export class Save {
   buyPart(slot, id) { if (this.has(slot, id) || !this.pay(partPrice(slot, id))) return false; this.parts.push(`${slot}:${id}`); this.write(); return true; }
   buyCar(id) { const c = chassis(id); if (this.owned.includes(id) || !this.pay(c.price)) return false; this.owned.push(id); for (const g of c.gift ?? []) if (!this.parts.includes(g)) this.parts.push(g); this.current = id; this.write(); return true; }
   get unlocked() { return unlockedCount(this.podiums); }
+  medal(trackId) { return medalFor(REFS[trackId], this.best[trackId]); }
+  /** Stores a best lap and pays for medals reached for the first time. */
+  lap(trackId, best) {
+    const record = best != null && (!this.best[trackId] || best < this.best[trackId]); if (record) this.best[trackId] = best;
+    const paid = this.medalPaid[trackId] ?? 0, now = this.medal(trackId), won = MEDALS.slice(paid, now), coins = won.reduce((s, m) => s + m[2], 0);
+    if (won.length) this.medalPaid[trackId] = now; this.coins += coins; return { record, medal: won.at(-1)?.[0] ?? null, medalCoins: coins };
+  }
+  /** The ghost of the best lap lives in its own slot, so the save itself stays small. */
+  ghost(trackId) { try { return JSON.parse(localStorage.getItem(GHOST + trackId)); } catch { return null; } }
+  keepGhost(trackId, g) { const old = this.ghost(trackId); if (!g || (old && old.time <= g.time)) return false; try { localStorage.setItem(GHOST + trackId, JSON.stringify(g)); return true; } catch { return false; } }
+  /** Banks a time trial. */
+  trial(track, best) { const out = this.lap(track.id, best); this.write(); return { ...out, earned: out.medalCoins }; }
   /** Banks a result: prize for the place, first win on a track, plus coins and drift money from the race. */
   result(track, place, best, coins) {
-    const { id: trackId, stars } = track, before = this.unlocked, record = best != null && (!this.best[trackId] || best < this.best[trackId]);
-    if (record) this.best[trackId] = best;
+    const { id: trackId, stars } = track, before = this.unlocked, lap = this.lap(trackId, best);
     const bonus = place === 1 && this.podiums[trackId] !== 1 ? FIRST_WIN : 0;
     if (place <= 3) this.podiums[trackId] = Math.min(place, this.podiums[trackId] ?? 9);
     const pay = prize(place, stars), earned = pay + bonus + coins;
     this.coins += earned; this.write();
-    return { record, prize: pay, bonus, earned, opened: this.unlocked > before ? TRACKS[this.unlocked - 1] : null };
+    return { ...lap, prize: pay, bonus, earned: earned + lap.medalCoins, opened: this.unlocked > before ? TRACKS[this.unlocked - 1] : null };
   }
 }
 export const save = new Save();

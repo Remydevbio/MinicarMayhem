@@ -8,21 +8,23 @@ import { Live } from './live.js';
 
 export const TICK = 1 / 120;
 export const COUNTDOWN = 3.6;
+export const RUN_UP = 70;
 
 /**
  * One race. Entrants: { id, name, kind: 'local' | 'ai' | 'remote', look, levels, skill? }.
  * Feed `inputs[slot]` for local/remote entrants, call step() at TICK. Holds no rendering state,
  * so a server or a peer can run exactly the same object. `live: false` keeps the room still.
+ * `solo` is a time trial: one car, a run-up, and a clock that starts at the line.
  */
 export class Race {
-  constructor({ trackId, entrants, seed = 1, laps, live = true }) {
+  constructor({ trackId, entrants, seed = 1, laps, live = true, coins = true, solo = false }) {
     const { def, track } = getTrack(trackId);
-    this.def = def; this.track = track; this.laps = laps ?? def.laps; this.seed = seed; this.tick = 0;
+    this.def = def; this.track = track; this.laps = laps ?? def.laps; this.seed = seed; this.solo = solo; this.tick = solo ? Math.round((COUNTDOWN - 1.7) / TICK) : 0;
     const rand = rng(seed ^ hash(trackId));
     this.entrants = entrants.map((e, i) => {
       const car = new Car(track, tune(e.look.chassis, e.levels));
-      const row = Math.floor(i / 2), d = i % 2 ? 3.4 : -3.4, back = 9 + row * 7.5 + (i % 2) * 3;
-      car.reset(-back, d);
+      const row = Math.floor(i / 2), d = i % 2 ? 3.4 : -3.4, back = solo ? RUN_UP : 9 + row * 7.5 + (i % 2) * 3;
+      car.reset(-back, solo ? 0 : d);
       const skill = e.skill ?? def.ai;
       return {
         ...e, slot: i, car, progress: -back, lap: 0, lapStart: 0, laps: [], best: null, finish: null, place: i + 1, coins: 0, drift: { q: 0, off: 0 }, combo: { n: 0, t: 0 }, start: e.launch ?? null, held: false, ahead: {}, stats: { air: 0, tricks: 0, crashes: 0, top: 0 },
@@ -33,7 +35,7 @@ export class Race {
     this.events = [];
     // coins laid in short lines, seeded so every peer sees the same ones
     this.coins = [];
-    for (let s = 120; s < track.length - 80; s += 95 + rand() * 90) {
+    if (coins) for (let s = 120; s < track.length - 80; s += 95 + rand() * 90) {
       const d = (rand() - 0.5) * 9, curve = (rand() - 0.5) * 1.2;
       for (let q = 0; q < 5; q++) {
         const cs = s + q * 7;
@@ -129,7 +131,7 @@ export class Race {
       if (e.best === null || t < e.best) e.best = t;
       this.events.push({ t: 'lap', slot: e.slot, lap, time: t });
     }
-    e.lap = lap; e.lapStart = e.lap === 1 ? 0 : this.time;
+    e.lap = lap; e.lapStart = e.lap === 1 && !this.solo ? 0 : this.time;
     if (lap > this.laps) { this._bank(e); e.finish = this.time; this.events.push({ t: 'finish', slot: e.slot }); }
   }
 

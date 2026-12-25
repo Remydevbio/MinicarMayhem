@@ -7,6 +7,8 @@ import { buildWorld, scatter, propGeometry } from '../render/world.js';
 import { buildCar, loadCars } from '../render/carModel.js';
 import { Particles, SpeedLines, Trail } from '../render/fx.js';
 import { Debris } from '../render/debris.js';
+import { Recorder } from '../sim/ghost.js';
+import { Trial } from './trial.js';
 import { LiveView } from '../render/live.js';
 import { ChaseCam } from '../render/chaseCam.js';
 import { dispose } from '../render/engine.js';
@@ -36,7 +38,7 @@ export class RaceView {
     this.sparks = new Particles(scene, engine.q.particles, true); this.dust = new Particles(scene, Math.round(engine.q.particles * 0.6), false); this.debris = new Debris(scene); this.lines = new SpeedLines(scene, engine.level === 'low' ? 36 : 80);
     this.cam = new ChaseCam(engine.aspect); engine.use(scene, this.cam.cam);
     engine.onquality = () => { this.world.sun.castShadow = engine.q.shadow > 0; };
-    this._sync(1, 0); this._intro(0); this.live = await new LiveView().load(this);
+    this._sync(1, 0); this._intro(0); this.live = await new LiveView().load(this); this.rec = new Recorder(race, this.me); this.trial = cfg.trial ? new Trial(this, cfg.trial) : null;
     onstep(0.85); await engine.renderer.compileAsync(scene, this.cam.cam); onstep(1);
     this.hud.begin(race, this.me, theme); this.audio.song(theme.music); this.lastCount = 9; this.lastPlace = null;
   }
@@ -72,18 +74,18 @@ export class RaceView {
       if (me.finish === null && me.kind === 'local') { if (this.auto) me.ai.drive(car, inp, race.entrants.map((e) => e.car), dt, race.live?.items); else this.input.read(inp); }
       while (this.acc >= TICK) {
         this.acc -= TICK; for (let i = 0; i < this.cars.length; i++) { const c = this.cars[i]; [c.a, c.b] = [c.b, c.a]; }
-        race.step(); race.entrants.forEach((e, i) => this._pose(e.car, this.cars[i].b));
+        race.step(); this.rec.step(); race.entrants.forEach((e, i) => this._pose(e.car, this.cars[i].b));
       }
       this._events(race.drainEvents());
     }
     this._sync(this.acc / TICK, this.paused ? 0 : dt);
     const c = this.cars[this.me], time = race.time, boosting = car.boosting || car.padT > 0.2;
-    if (time < -0.9) this._intro(time + 3.6);
+    if (time < -0.9 && !race.solo) this._intro(time + 3.6);
     else if (me.finish !== null) this._orbit(dt, c);
     else this.cam.update(this.paused ? 0 : dt, car, c.p, c.f, c.u, { boost: boosting ? 1 : 0, lookBack: race.inputs[this.me].lookBack });
     const v = X.set(...car.v); this.lines.update(this.cam.cam, v.lengthSq() > 1 ? v : FWD, me.finish === null && time > 0 ? car.speed + (boosting ? 14 : 0) : 0);
     if (!this.paused) this._emit(dt);
-    this.live.update(this.paused ? 0 : dt, this.acc / TICK);
+    this.trial?.update(this.paused ? 0 : dt, this.acc / TICK); this.live.update(this.paused ? 0 : dt, this.acc / TICK);
     this.sparks.update(this.paused ? 0 : dt, this.cam.cam); this.dust.update(this.paused ? 0 : dt, this.cam.cam); this.debris.update(this.paused ? 0 : dt); this.coins.update(this.t);
     this.audio.mood(this.paused ? 0 : car.mode === CRASHED ? 0.1 : car.mode === AIR && car.airT > 0.3 ? 0.45 : 1);
     this.world.follow(c.p, c.f);
@@ -125,11 +127,11 @@ export class RaceView {
       if (e.t === 'drift') { a.play('cash'); h.say(`${e.label} +${e.coins}`, 'hot'); h.coin(); } if (e.t === 'driftLost' && e.q > 2) h.say('Drift lost', 'bad');
       if (e.t === 'move') { a.play('move', e.n); h.chain(e.what, e.n); } if (e.t === 'combo') { a.play('combo', e.n - 1); h.chainEnd('paid', `+${e.coins} coins`); h.coin(); } if (e.t === 'comboLost') h.chainEnd('lost', 'Combo lost');
       if (e.t === 'start') { if (e.q > 1) { a.play('perfect'); this.cam.kick(0.6); this.input.rumble(0.8, 1, 260); h.say('Perfect start!', 'hot'); this.onperfect?.(); } else if (e.q) { a.play('pad'); h.say('Good start'); } else h.say('Too early', 'bad'); }
-      if (e.t === 'lap') { const last = e.lap === this.race.laps; a.play(last ? 'final' : 'lap'); if (last) a.final = true; h.lap(e, this.race); }
+      if (e.t === 'lap') { const last = e.lap === this.race.laps; a.play(last ? 'final' : 'lap'); if (last) a.final = true; const r = this.trial?.lap(e.time); if (r) { h.say(r.text, r.tone); if (r.medal) a.play('unlock'); } else h.lap(e, this.race); }
     }
   }
   /** Bits fly off a car that was hit; the wheels too when it left the track. */
   _pop(c, car, all, kick) { if (!all && this.t - (c.popT ?? -9) < 1.2) return; c.popT = this.t; const bits = c.m.pop(all); if (!bits.length) return; this.debris.add(bits, c.m.group, X.set(...car.v), c.u, kick); if (c === this.cars[this.me]) this.audio.play('pop'); }
   confetti() { const c = this.cars[this.me], cols = ['#ff5a1f', '#ffc914', '#2456ff', '#ff4fa0', '#5fce1d']; for (let k = 0; k < 60; k++) { W.copy(c.p).addScaledVector(c.u, 5 + Math.random() * 4).addScaledVector(c.l, Math.random() * 14 - 7).addScaledVector(c.f, Math.random() * 16 - 4); B.set(Math.random() * 8 - 4, 4 + Math.random() * 6, Math.random() * 8 - 4).add(X.set(...this.race.entrants[this.me].car.v).multiplyScalar(0.9)); this.dust.emit(W, B, { life: 2.2, size: 0.32, color: cols[k % 5], a: 1.6, g: 6, drag: 0.4 }); } }
-  dispose() { this.engine.onquality = null; this.audio.engine(null); this.audio.mood(1); this.audio.final = false; this.debris?.dispose(); this.live?.dispose(); for (const c of this.cars) c.m.dispose(); const keep = new Set(); this.scene.traverse((o) => { if (o.isInstancedMesh) keep.add(o); }); for (const o of keep) { o.material.dispose(); o.dispose(); } for (const o of keep) o.removeFromParent(); dispose(this.scene); this.engine.uBlur.value = 0; }
+  dispose() { this.engine.onquality = null; this.audio.engine(null); this.audio.mood(1); this.audio.final = false; this.debris?.dispose(); this.live?.dispose(); this.trial?.dispose(); for (const c of this.cars) c.m.dispose(); const keep = new Set(); this.scene.traverse((o) => { if (o.isInstancedMesh) keep.add(o); }); for (const o of keep) { o.material.dispose(); o.dispose(); } for (const o of keep) o.removeFromParent(); dispose(this.scene); this.engine.uBlur.value = 0; }
 }
