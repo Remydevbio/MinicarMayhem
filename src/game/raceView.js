@@ -6,6 +6,7 @@ import { buildTrack, Coins } from '../render/trackMesh.js';
 import { buildWorld, scatter, propGeometry } from '../render/world.js';
 import { buildCar, loadCars } from '../render/carModel.js';
 import { Particles, SpeedLines, Trail } from '../render/fx.js';
+import { Debris } from '../render/debris.js';
 import { ChaseCam } from '../render/chaseCam.js';
 import { dispose } from '../render/engine.js';
 import { LocalTransport } from '../net/protocol.js';
@@ -29,7 +30,7 @@ export class RaceView {
       const m = buildCar(e.look, { shadowBlob: !engine.q.shadow, lite: engine.level !== 'high' && e.kind !== 'local' }); scene.add(m.group);
       return { m, trail: new Trail(scene, e.look.glow || theme.glow), a: this._pose(e.car, {}), b: this._pose(e.car, {}), p: v3(), f: v3(), u: v3(), l: v3() };
     });
-    this.sparks = new Particles(scene, engine.q.particles, true); this.dust = new Particles(scene, Math.round(engine.q.particles * 0.6), false); this.lines = new SpeedLines(scene, engine.level === 'low' ? 36 : 80);
+    this.sparks = new Particles(scene, engine.q.particles, true); this.dust = new Particles(scene, Math.round(engine.q.particles * 0.6), false); this.debris = new Debris(scene); this.lines = new SpeedLines(scene, engine.level === 'low' ? 36 : 80);
     this.cam = new ChaseCam(engine.aspect); engine.use(scene, this.cam.cam);
     engine.onquality = () => { this.world.sun.castShadow = engine.q.shadow > 0; };
     this._sync(1, 0); this._intro(0);
@@ -49,7 +50,8 @@ export class RaceView {
       if (g.userData.blob) g.userData.blob.visible = car.mode === GROUND;
       g.visible = !(car.mode === CRASHED && car.crashT < 0.5) && !(car.ghostT > 0 && Math.floor(this.t * 14) % 2 === 0) && !(i === this.me && this.cam?.mode === 2);
       const inp = this.race.inputs[i];
-      c.m.update(dt, { speed: car.speed, steer: car.steer, slip: car.mode === GROUND ? car.vy : 0, boosting: car.boosting || car.padT > 0.1, brake: inp.brake > 0 });
+      const snap = c.m.update(dt, { speed: car.speed, steer: car.steer, slip: car.mode === GROUND ? car.vy : 0, boosting: car.boosting || car.padT > 0.1, brake: inp.brake > 0 });
+      if (snap && i === this.me) this.audio.play('snap');
       if (dt > 0) c.trail.update(A.copy(c.p).addScaledVector(c.f, -1.9), c.l, c.u, car.boosting || car.padT > 0 ? 1 : car.drifting * 0.7);
     });
   }
@@ -78,11 +80,12 @@ export class RaceView {
     else this.cam.update(this.paused ? 0 : dt, car, c.p, c.f, c.u, { boost: boosting ? 1 : 0, lookBack: race.inputs[this.me].lookBack });
     const v = X.set(...car.v); this.lines.update(this.cam.cam, v.lengthSq() > 1 ? v : FWD, me.finish === null && time > 0 ? car.speed + (boosting ? 14 : 0) : 0);
     if (!this.paused) this._emit(dt);
-    this.sparks.update(this.paused ? 0 : dt, this.cam.cam); this.dust.update(this.paused ? 0 : dt, this.cam.cam); this.coins.update(this.t);
+    this.sparks.update(this.paused ? 0 : dt, this.cam.cam); this.dust.update(this.paused ? 0 : dt, this.cam.cam); this.debris.update(this.paused ? 0 : dt); this.coins.update(this.t);
+    this.audio.mood(this.paused ? 0 : car.mode === CRASHED ? 0.1 : car.mode === AIR && car.airT > 0.3 ? 0.45 : 1);
     this.world.follow(c.p, c.f);
     const sp = THREE.MathUtils.clamp((car.speed - 55) / 60, 0, 1), blur = me.finish === null && time > 0 ? sp * sp * 0.1 + (boosting ? 0.045 : 0) : 0; this.engine.uBlur.value += (blur - this.engine.uBlur.value) * Math.min(1, dt * 7); this.engine.uBloom.value = this.theme.night ? 0.55 : 0.22;
     this.audio.engine(this.paused || me.finish !== null ? null : { speed: car.speed, throttle: race.started ? race.inputs[this.me].throttle : race.inputs[this.me].throttle * 0.6, boosting, slide: Math.max(0, Math.abs(car.vy) - 4) + car.drifting * 4, air: car.mode === AIR });
-    if (time < 0) { const n = Math.ceil(-time); if (n <= 3 && n !== this.lastCount) { this.lastCount = n; this.hud.count(n); this.audio.play('count'); } } else if (this.lastCount !== 0) { this.lastCount = 0; this.hud.count(0); this.audio.play('go'); this.cam.first = false; }
+    if (time < 0) { const n = Math.ceil(-time); if (n <= 3 && n !== this.lastCount) { this.lastCount = n; this.hud.count(n); this.audio.play('count'); if (n === 3) this.hud.tip(this.startTip ?? ''); } } else if (this.lastCount !== 0) { this.lastCount = 0; this.hud.count(0); this.audio.play('go'); this.hud.tip(''); this.cam.first = false; }
     if (time > 2 && me.finish === null) { if (this.lastPlace && me.place < this.lastPlace) { this.audio.play('place'); this.hud.placeUp(); } this.lastPlace = me.place; }
     this.hud.update(dt, race, this.me);
     if (me.finish !== null && !this.done) { this.done = true; this.onfinish?.(me); }
@@ -104,7 +107,9 @@ export class RaceView {
   _events(evs) {
     for (const e of evs) {
       const c = this.cars[e.slot], mine = e.slot === this.me, { car } = this.race.entrants[e.slot], h = this.hud, a = this.audio;
-      if (e.t === 'land') { c.m.land(e.v); if (mine && e.air > 0.25) { this.cam.kick(Math.min(0.75, e.v * 0.022)); a.play('land', e.v); this.input.rumble(0.7, 0.4, 130); if (e.tricks) h.say(e.tricks > 1 ? `${e.tricks}× roll!` : 'Barrel roll!', 'hot'); else if (e.air > 1.15) h.say(`Big air ${e.air.toFixed(1)}s`); } if (e.v > 8) for (let k = 0; k < 8; k++) { W.copy(c.p).addScaledVector(c.l, Math.random() * 3 - 1.5).addScaledVector(c.f, Math.random() * 3 - 1.5); B.copy(c.f).multiplyScalar(car.vx * 0.5).addScaledVector(c.l, Math.random() * 14 - 7).addScaledVector(c.u, 2); this.dust.emit(W, B, { life: 0.4, size: 0.5, grow: 4, color: '#ece6da', a: 0.3, drag: 3 }); } }
+      if (e.t === 'land') { c.m.land(e.v); if (mine && e.air > 0.25) { this.cam.kick(Math.min(0.75, e.v * 0.022)); a.play('land', e.v); this.input.rumble(0.7, 0.4, 130); if (e.sloppy) h.say('Wobbly landing', 'bad'); else if (e.tricks) h.say(e.tricks > 1 ? `${e.tricks}× roll!` : 'Barrel roll!', 'hot'); else if (e.clean && e.air > 0.9) h.say('Clean landing'); else if (e.air > 1.15) h.say(`Big air ${e.air.toFixed(1)}s`); } if (e.v > 8) for (let k = 0; k < 8; k++) { W.copy(c.p).addScaledVector(c.l, Math.random() * 3 - 1.5).addScaledVector(c.f, Math.random() * 3 - 1.5); B.copy(c.f).multiplyScalar(car.vx * 0.5).addScaledVector(c.l, Math.random() * 14 - 7).addScaledVector(c.u, 2); this.dust.emit(W, B, { life: 0.4, size: 0.5, grow: 4, color: '#ece6da', a: 0.3, drag: 3 }); } }
+      if (e.t === 'crash') this._pop(c, car, true, 26); else if (e.t === 'wall' && e.v > 9) this._pop(c, car, false, 12); else if (e.t === 'bump' && e.v > 9) for (const k of [e.slot, e.other]) this._pop(this.cars[k], this.race.entrants[k].car, false, 12);
+      if (e.t === 'respawn') c.m.mend(0.45);
       if (e.t === 'crash') for (let k = 0; k < 26; k++) { B.set(Math.random() - 0.5, Math.random(), Math.random() - 0.5).multiplyScalar(34); this.sparks.emit(W.set(...car.p), B, { life: 0.7, size: 0.16, color: k % 2 ? '#ffd36b' : '#ff5a1f', g: 30, stretch: 0.02 }); }
       if (!mine) continue;
       if (e.t === 'pad') { a.play('pad'); this.cam.kick(0.35); this.input.rumble(0.4, 0.8, 180); }
@@ -112,9 +117,13 @@ export class RaceView {
       if (e.t === 'bump') { a.play('bump'); this.cam.kick(0.3); this.input.rumble(0.6, 0.3, 100); } if (e.t === 'trick' || e.t === 'trickDone' || e.t === 'respawn') a.play(e.t); if (e.t === 'crash') { a.play('crash'); this.cam.kick(0.9); this.input.rumble(1, 1, 320); h.say('Off the track!', 'bad'); }
       if (e.t === 'respawn') this.cam.first = true;
       if (e.t === 'drift') { a.play('cash'); h.say(`${e.label} +${e.coins}`, 'hot'); h.coin(); } if (e.t === 'driftLost' && e.q > 2) h.say('Drift lost', 'bad');
-      if (e.t === 'lap') { a.play('lap'); h.lap(e, this.race); }
+      if (e.t === 'move') { a.play('move', e.n); h.chain(e.what, e.n); } if (e.t === 'combo') { a.play('combo', e.n - 1); h.chainEnd('paid', `+${e.coins} coins`); h.coin(); } if (e.t === 'comboLost') h.chainEnd('lost', 'Combo lost');
+      if (e.t === 'start') { if (e.q > 1) { a.play('perfect'); this.cam.kick(0.6); this.input.rumble(0.8, 1, 260); h.say('Perfect start!', 'hot'); this.onperfect?.(); } else if (e.q) { a.play('pad'); h.say('Good start'); } else h.say('Too early', 'bad'); }
+      if (e.t === 'lap') { const last = e.lap === this.race.laps; a.play(last ? 'final' : 'lap'); if (last) a.final = true; h.lap(e, this.race); }
     }
   }
+  /** Bits fly off a car that was hit; the wheels too when it left the track. */
+  _pop(c, car, all, kick) { if (!all && this.t - (c.popT ?? -9) < 1.2) return; c.popT = this.t; const bits = c.m.pop(all); if (!bits.length) return; this.debris.add(bits, c.m.group, X.set(...car.v), c.u, kick); if (c === this.cars[this.me]) this.audio.play('pop'); }
   confetti() { const c = this.cars[this.me], cols = ['#ff5a1f', '#ffc914', '#2456ff', '#ff4fa0', '#5fce1d']; for (let k = 0; k < 60; k++) { W.copy(c.p).addScaledVector(c.u, 5 + Math.random() * 4).addScaledVector(c.l, Math.random() * 14 - 7).addScaledVector(c.f, Math.random() * 16 - 4); B.set(Math.random() * 8 - 4, 4 + Math.random() * 6, Math.random() * 8 - 4).add(X.set(...this.race.entrants[this.me].car.v).multiplyScalar(0.9)); this.dust.emit(W, B, { life: 2.2, size: 0.32, color: cols[k % 5], a: 1.6, g: 6, drag: 0.4 }); } }
-  dispose() { this.engine.onquality = null; this.audio.engine(null); for (const c of this.cars) c.m.dispose(); const keep = new Set(); this.scene.traverse((o) => { if (o.isInstancedMesh) keep.add(o); }); for (const o of keep) { o.material.dispose(); o.dispose(); } for (const o of keep) o.removeFromParent(); dispose(this.scene); this.engine.uBlur.value = 0; }
+  dispose() { this.engine.onquality = null; this.audio.engine(null); this.audio.mood(1); this.audio.final = false; this.debris?.dispose(); for (const c of this.cars) c.m.dispose(); const keep = new Set(); this.scene.traverse((o) => { if (o.isInstancedMesh) keep.add(o); }); for (const o of keep) { o.material.dispose(); o.dispose(); } for (const o of keep) o.removeFromParent(); dispose(this.scene); this.engine.uBlur.value = 0; }
 }

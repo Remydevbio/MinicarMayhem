@@ -13,7 +13,7 @@ export class Audio {
     if (this.ctx) { this.ctx.resume(); return; }
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
     const c = this.ctx = new C(), comp = c.createDynamicsCompressor(); comp.connect(c.destination);
-    this.sfx = c.createGain(); this.mus = c.createGain(); this.eng = c.createGain(); this.eng.gain.value = 0; this.sfx.connect(comp); this.mus.connect(comp); this.eng.connect(this.sfx);
+    this.sfx = c.createGain(); this.mus = c.createGain(); this.eng = c.createGain(); this.eng.gain.value = 0; this.sfx.connect(comp); const mf = this.mf = c.createBiquadFilter(); mf.type = 'lowpass'; mf.frequency.value = 18000; this.mus.connect(mf).connect(comp); this.eng.connect(this.sfx);
     const nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.noise = nb;
     // motor: two saws and a sub through a low-pass, plus the whine of a small electric can motor
     const lp = this.lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 3; lp.connect(this.eng);
@@ -24,7 +24,9 @@ export class Audio {
     this.volumes(); this.step = 0; this.next = c.currentTime + 0.1; setInterval(() => this._music(), 60);
   }
   volumes() { if (!this.ctx) return; this.sfx.gain.value = save.settings.sfx * 0.9; this.mus.gain.value = save.settings.music * 0.5; }
-  song(i) { this.track = SONGS[i]; this.step = 0; }
+  song(i) { this.track = SONGS[i]; this.step = 0; this.final = false; this.mood(1); }
+  /** 1 is the full mix, 0 is heard through a pillow: in the air, after a crash, while paused. */
+  mood(open) { if (this.ctx && open !== this.open) { this.open = open; this.mf.frequency.setTargetAtTime(500 * 36 ** open, this.ctx.currentTime, open === 1 ? 0.12 : 0.05); } }
   /** car: { speed, vmax, throttle, boosting, slide, air } or null in menus */
   engine(car) {
     const c = this.ctx; if (!c) return; const t = c.currentTime, set = (p, v, k = 0.05) => p.setTargetAtTime(v, t, k);
@@ -51,17 +53,21 @@ export class Audio {
       cash: () => [988, 1319, 1568, 2093].forEach((f, i) => T(f, 0.12, { type: 'square', g: 0.06, at: i * 0.05 })), coin: () => { T(1319, 0.07, { type: 'square', g: 0.07 }); T(1976, 0.22, { type: 'square', g: 0.07, at: 0.06 }); }, pad: () => { B(0.6, { f: 400, to: 3800, g: 0.55 }); T(180, 0.45, { type: 'sawtooth', g: 0.2, to: 900 }); }, boost: () => { B(0.5, { f: 250, to: 1800, g: 0.7, type: 'lowpass' }); },
       wall: () => { B(0.16, { f: 1700 + Math.random() * 600, to: 500, g: Math.min(0.6, 0.12 * v) }); T(140, 0.12, { type: 'triangle', g: 0.25, to: 60 }); }, bump: () => { B(0.1, { f: 900, g: 0.45 }); T(110, 0.13, { type: 'triangle', g: 0.4, to: 55 }); }, land: () => { T(95, 0.2, { type: 'sine', g: Math.min(0.8, 0.05 * v), to: 38 }); B(0.12, { f: 700, to: 200, g: Math.min(0.5, 0.03 * v) }); },
       trick: () => B(0.45, { f: 500, to: 2600, g: 0.4, q: 3 }), trickDone: () => [784, 988, 1319].forEach((f, i) => T(f, 0.14, { g: 0.1, at: i * 0.05 })), crash: () => { B(0.6, { f: 2500, to: 120, type: 'lowpass', g: 0.9 }); T(220, 0.5, { type: 'sawtooth', g: 0.2, to: 40 }); }, respawn: () => T(300, 0.3, { type: 'triangle', g: 0.2, to: 900 }),
+      move: () => T(520 * 1.122 ** Math.min(12, v), 0.12, { type: 'triangle', g: 0.16, to: 640 * 1.122 ** Math.min(12, v) }), combo: () => [1047, 1319, 1568, 2093, 2637].slice(0, 2 + Math.min(3, v)).forEach((f, i) => T(f, 0.16, { type: 'square', g: 0.07, at: i * 0.06 })), snap: () => { B(0.03, { f: 3800, g: 0.25 }); T(1250, 0.04, { type: 'square', g: 0.07, to: 700 }); }, pop: () => { B(0.09, { f: 1500, to: 400, g: 0.4 }); T(420, 0.12, { type: 'triangle', g: 0.2, to: 150 }); },
+      perfect: () => { B(0.8, { f: 300, to: 5200, g: 0.6 }); [659, 988, 1319].forEach((f, i) => T(f, 0.3, { type: 'sawtooth', g: 0.08, at: i * 0.07 })); }, final: () => [659, 659, 659, 880, 1175, 1319].forEach((f, i) => T(f, i < 3 ? 0.08 : 0.24, { type: 'square', g: 0.1, at: [0, 0.1, 0.2, 0.3, 0.42, 0.54][i] })),
       count: () => T(440, 0.28, { g: 0.22 }), go: () => { T(880, 0.7, { g: 0.25 }); T(1108, 0.7, { g: 0.15 }); }, lap: () => [659, 880, 1175].forEach((f, i) => T(f, 0.16, { type: 'triangle', g: 0.2, at: i * 0.08 })), place: () => T(700, 0.12, { type: 'triangle', g: 0.13, to: 1050 }),
       win: () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => T(f, 0.3, { g: 0.13, at: i * 0.13 })), lose: () => [523, 494, 440, 392].forEach((f, i) => T(f, 0.3, { type: 'triangle', g: 0.18, at: i * 0.18 })), unlock: () => [784, 988, 1175, 1568].forEach((f, i) => T(f, 0.35, { type: 'triangle', g: 0.18, at: 0.5 + i * 0.1 })),
     })[n]?.();
   }
   _music() {
     const c = this.ctx, s = this.track; if (!s || c.state !== 'running' || document.hidden) { this.next = c.currentTime + 0.1; return; }
-    const [bpm, root, sc, bars, wave] = s, dt = 60 / bpm / 4, out = this.mus;
+    // the last lap plays faster, a tone higher, with every voice in
+    const F = this.final, [bpm, base, sc, bars, wave] = s, root = base + (F ? 2 : 0), dt = 60 / (bpm * (F ? 1.09 : 1)) / 4, out = this.mus;
     if (this.next < c.currentTime - 0.3) this.next = c.currentTime + 0.05;
     while (this.next < c.currentTime + 0.18) {
-      const n = this.step++, q = n % 16, bar = Math.floor(n / 16), ch = root + bars[bar % 4], at = this.next - c.currentTime, sec = Math.floor(bar / 8) % 3;
-      if (q % 4 === 0) this.tone(150, 0.16, { type: 'sine', g: 0.75, to: 42, at, out }); if (q % 8 === 4) this.burst(0.14, { f: 1900, g: 0.4, at, out, q: 0.7 }); if (q % 2 === 0 || (sec && q % 4 === 3)) this.burst(0.035, { f: 9000, type: 'highpass', g: q % 4 === 2 ? 0.22 : 0.09, at, out });
+      const n = this.step++, q = n % 16, bar = Math.floor(n / 16), ch = root + bars[bar % 4], at = this.next - c.currentTime, sec = F ? 1 + (Math.floor(bar / 4) % 2) : Math.floor(bar / 8) % 3;
+      if (q % 4 === 0) this.tone(150, 0.16, { type: 'sine', g: 0.75, to: 42, at, out }); if (q % 8 === 4) this.burst(0.14, { f: 1900, g: 0.4, at, out, q: 0.7 }); if (F && (q === 15 || (bar % 4 === 3 && q > 11))) this.burst(0.07, { f: 2300, g: 0.22, at, out, q: 0.7 }); if (F && q % 2) this.tone(hz(ch + 24 + sc[(q * 3 + bar) % 5]), dt * 0.9, { type: 'triangle', g: 0.06, at, out });
+      if (F || q % 2 === 0 || (sec && q % 4 === 3)) this.burst(0.035, { f: 9000, type: 'highpass', g: q % 4 === 2 ? 0.22 : 0.09, at, out });
       if ([0, 3, 6, 8, 11, 14].includes(q)) this.tone(hz(ch - 12 + (q === 14 ? 7 : 0)), dt * 1.7, { type: 'sawtooth', g: 0.26, at, out });
       if (q % 4 === 2) for (const i of [0, 2, 3]) this.tone(hz(ch + 12 + sc[i]), dt * 1.4, { type: 'triangle', g: 0.09, at, out });
       if (sec > 0) { const h = Math.imul(bar % 4 * 16 + q + 7 + sec * 91, 2654435761) >>> 0; if (h % 100 < 56 || q === 0) this.tone(hz(root + 24 + sc[(h >>> 8) % 5] + ((h >>> 12) % 3 === 0 ? 12 : 0)), dt * 1.8, { type: wave, g: 0.075, at, out }); }

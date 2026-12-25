@@ -32,6 +32,10 @@ Browsers only offer WebGPU on secure origins. On a phone use `dev:phone` (accept
 
 Drifting, air time, rolls, slipstreaming and coins fill the boost bar.
 
+- **Perfect start:** press boost exactly on GO. Too early and the chance is gone.
+- **Chains:** drifts, finished rolls, clean landings and near misses within three seconds of each other form a chain that pays more the longer it gets. A hard hit, a crash or landing upside down breaks it.
+- **Knocks:** spoilers, toppers and bumpers pop off in hard hits, and wheels too when you leave the track. They click back on by themselves and cost nothing.
+
 ## Progression
 
 Thirty tracks in nine worlds, three open at the start. Each new track you finish in the top 3 opens the next one.

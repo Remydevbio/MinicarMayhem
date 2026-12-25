@@ -30,7 +30,7 @@ export class Car {
     this.mode = GROUND; this.s = this.track.wrap(s); this.d = d; this.psi = 0;
     this.vx = speed; this.vy = 0; this.h = 0; this.yaw = 0; this.steer = 0;
     this.boost ??= 0.35; this.boosting = false; this.padT = 0; this.drifting = 0; this.airT = 0; this.trick = 0; this.tricks = 0;
-    this.crashT = 0; this.draft = 0; this.ghostT = 0; this.stuckT = 0; this.wallT = 0;
+    this.crashT = 0; this.draft = 0; this.ghostT = 0; this.slipT = 0; this.stuckT = 0; this.wallT = 0;
     this._pose();
   }
 
@@ -50,7 +50,7 @@ export class Car {
   /** Advances one fixed tick. Returns distance travelled along s (for lap counting). */
   step(inp, dt) {
     const s0 = this.s;
-    this.padT = Math.max(0, this.padT - dt); this.ghostT = Math.max(0, this.ghostT - dt); this.wallT = Math.max(0, this.wallT - dt);
+    this.padT = Math.max(0, this.padT - dt); this.ghostT = Math.max(0, this.ghostT - dt); this.slipT = Math.max(0, this.slipT - dt); this.wallT = Math.max(0, this.wallT - dt);
     // steering has weight: quick to centre, a touch slower to build
     const rate = Math.abs(inp.steer) > Math.abs(this.steer) ? 7 : 11;
     this.steer += clamp(inp.steer - this.steer, -rate * dt, rate * dt);
@@ -187,7 +187,7 @@ export class Car {
 
   _land() {
     const vT = dot(this.v, f.T), vR = dot(this.v, f.R), vN = -dot(this.v, f.N), air = this.airT;
-    this.mode = GROUND; this.h = 0; this.trick = 0;
+    const sloppy = this.trick > 0; this.mode = GROUND; this.h = 0; this.trick = 0;
     const half = (this.k.wid ?? CAR_WID) / 2; this.d = clamp(this.d, -f.hw + half, f.hw - half);
     this.psi = clamp(Math.atan2(vR, Math.max(1, vT)) * 0.5, -0.5, 0.5);
     const c = Math.cos(this.psi), s = Math.sin(this.psi);
@@ -195,7 +195,7 @@ export class Car {
     const bonus = (air > 0.6 ? Math.min(0.2, air * 0.09) : 0) + this.tricks * 0.16;
     this.boost = Math.min(1, this.boost + bonus * this.k.boost);
     if (this.tricks) this.padT = Math.max(this.padT, 0.35 * this.tricks);
-    this.events.push({ t: 'land', v: vN, air, tricks: this.tricks });
+    this.events.push({ t: 'land', v: vN, air, tricks: this.tricks, sloppy, clean: !sloppy && Math.abs(vR) < 0.09 * Math.abs(vT) });
     this.tricks = 0; this.airT = 0;
     this._pose();
   }
@@ -218,7 +218,7 @@ export class Car {
   respawn() { if (this.mode !== CRASHED) { this.mode = CRASHED; this.crashT = 0.05; } }
 
   /** Flat numeric state: used for snapshots, replays and tests. */
-  static FIELDS = ['mode', 's', 'd', 'psi', 'vx', 'vy', 'h', 'steer', 'boost', 'padT', 'drifting', 'airT', 'trick', 'tricks', 'crashT', 'ghostT'];
+  static FIELDS = ['mode', 's', 'd', 'psi', 'vx', 'vy', 'h', 'steer', 'boost', 'padT', 'drifting', 'airT', 'trick', 'tricks', 'crashT', 'ghostT', 'slipT'];
   write(a, o = 0) {
     for (const k of Car.FIELDS) a[o++] = this[k];
     a[o++] = this.boosting ? 1 : 0;

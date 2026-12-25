@@ -2,15 +2,19 @@
 import { chromium } from 'playwright-core';
 import { build, preview } from 'vite';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 export const KEY = 'minicar-mayhem-v1', CHROME = process.env.CHROME;
 export const PHONE = { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true };
-let server, webgl, webgpu, url;
+let server, webgl, webgpu, url, outDir;
 export async function setup() {
-  await build({ logLevel: 'error' }); server = await preview({ logLevel: 'error', preview: { port: 5300 + (process.pid % 600), host: '127.0.0.1' } }); url = server.resolvedUrls.local[0];
+  outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'minicar-ui-')); // test files run side by side, each with its own build
+  await build({ logLevel: 'error', build: { outDir, emptyOutDir: true } }); server = await preview({ logLevel: 'error', build: { outDir }, preview: { port: 5300 + (process.pid % 600), host: '127.0.0.1' } }); url = server.resolvedUrls.local[0];
   webgl = await chromium.launch({ executablePath: CHROME, headless: true, args: ['--use-angle=vulkan', '--ignore-gpu-blocklist', '--disable-features=WebGPU'] });
 }
-export async function teardown() { await webgl?.close(); await webgpu?.close(); await server?.close(); }
+export async function teardown() { await webgl?.close(); await webgpu?.close(); await server?.close(); if (outDir) fs.rmSync(outDir, { recursive: true, force: true }); }
 
 /** Opens the game. `save` seeds the browser's storage, `query` adds url options, `gpu` asks for WebGPU. */
 export async function open({ save, query = 'q=low', phone = false, gpu = false } = {}) {

@@ -2,7 +2,7 @@ import { Car, makeInput, GROUND } from './car.js';
 import { AiDriver } from './ai.js';
 import { getTrack } from './tracks.js';
 import { rng, hash } from './rng.js';
-import { tune, COIN, DRIFTS } from '../data/garage.js';
+import { tune, COIN, DRIFTS, COMBO_TIME, comboPay } from '../data/garage.js';
 import { F_GAP, F_STICKY } from './trackBuilder.js';
 
 export const TICK = 1 / 120;
@@ -24,7 +24,7 @@ export class Race {
       car.reset(-back, d);
       const skill = e.skill ?? def.ai;
       return {
-        ...e, slot: i, car, progress: -back, lap: 0, lapStart: 0, laps: [], best: null, finish: null, place: i + 1, coins: 0, drift: { q: 0, off: 0 }, stats: { air: 0, tricks: 0, crashes: 0, top: 0 },
+        ...e, slot: i, car, progress: -back, lap: 0, lapStart: 0, laps: [], best: null, finish: null, place: i + 1, coins: 0, drift: { q: 0, off: 0 }, combo: { n: 0, t: 0 }, start: e.launch ?? null, held: false, ahead: {}, stats: { air: 0, tricks: 0, crashes: 0, top: 0 },
         skill, ai: new AiDriver(rng(seed + i * 977 + hash(trackId)), skill),
       };
     });
@@ -51,7 +51,7 @@ export class Race {
     this.tick++;
     const lead = Math.max(...this.humans.map((e) => e.progress), -1e9);
     for (const e of this.entrants) {
-      const { car } = e, inp = this.inputs[e.slot];
+      const { car } = e, inp = this.inputs[e.slot]; this._start(e, inp);
       if (!live) continue;
       if (e.kind === 'ai' || e.finish !== null) e.ai.drive(car, inp, cars, dt);
       if (e.kind === 'ai') {
@@ -61,21 +61,21 @@ export class Race {
         car.power = e.skill * (1 + band) * Math.min(1, 0.8 + this.time * 0.05);
       }
       if (e.finish !== null) { inp.throttle = 0.6; inp.boost = false; }
-      const crashed = car.mode;
       e.progress += car.step(inp, dt);
       e.stats.top = Math.max(e.stats.top, car.speed);
       for (const ev of car.events) {
         const o = typeof ev === 'string' ? { t: ev } : ev;
-        if (o.t === 'land') { e.stats.air += o.air; e.stats.tricks += o.tricks; }
+        if (o.t === 'land') this._landed(e, o);
         if (o.t === 'crash') e.stats.crashes++;
         if (e.drift.q >= 1 && (o.t === 'crash' || (o.t === 'wall' && o.v > 9))) { this.events.push({ t: 'driftLost', slot: e.slot, q: e.drift.q }); e.drift.q = 0; }
+        if (o.t === 'crash' || (o.t === 'wall' && o.v > 9)) this.dropCombo(e);
         this.events.push({ ...o, slot: e.slot });
       }
-      car.events.length = 0; void crashed;
-      if (e.finish === null) this._drift(e);
+      car.events.length = 0;
+      if (e.finish === null) { this._drift(e); this._combo(e); }
       this._laps(e);
     }
-    if (live) { this._contacts(cars); this._draft(cars); this._coins(); }
+    if (live) { this._contacts(cars); this._draft(cars); this._coins(); this._passes(); }
     this._places();
   }
 
@@ -85,7 +85,37 @@ export class Race {
     if (car.mode === GROUND && car.drifting > 0.5 && slide > 3 && car.vx > 28) { q.q += TICK * Math.min(1.5, 0.55 + slide / 16); q.off = 0; return; }
     if (q.q <= 0 || (q.off += TICK) < 0.3) return; // a short straighten-up links two slides
     let r = null; for (const [need, coins, label] of DRIFTS) if (q.q >= need) r = { t: 'drift', slot: e.slot, coins, label };
-    q.q = 0; if (r) { e.coins += r.coins; e.stats.drifts = (e.stats.drifts ?? 0) + 1; this.events.push(r); }
+    q.q = 0; if (r) { e.coins += r.coins; e.stats.drifts = (e.stats.drifts ?? 0) + 1; this.events.push(r); this.move(e, 'Drift'); }
+  }
+
+  /** Boost pressed right on GO is a perfect start. Too early and the chance is gone. The same button on every device. */
+  _start(e, inp) {
+    const t = this.time, press = inp.boost && !e.held; e.held = inp.boost;
+    if (e.start === null && press && t > -1.1 && t < 0.4) { const q = t < -0.32 ? 0 : Math.abs(t) < 0.16 ? 2 : 1; e.start = q; if (!q) this.events.push({ t: 'start', slot: e.slot, q }); }
+    if (t < 0 || !(e.start > 0) || e.kicked) return;
+    e.kicked = true; const q = e.start; e.car.vx += q > 1 ? 15 : 8; e.car.padT = q > 1 ? 0.5 : 0.3; e.car.slipT = q > 1 ? 1.1 : 0.7; this.events.push({ t: 'start', slot: e.slot, q }); if (q > 1) this.move(e, 'Perfect start');
+  }
+  _landed(e, o) {
+    e.stats.air += o.air; e.stats.tricks += o.tricks; if (e.kind === 'ai') return;
+    if (o.sloppy) { e.car.vx *= 0.88; e.car.vy += e.car.trickDir * 5; this.dropCombo(e); return; } // still upside down
+    if (o.tricks) this.move(e, o.tricks > 1 ? `${o.tricks} rolls` : 'Roll', o.tricks);
+    if (o.clean && o.air > 0.55) { e.car.boost = Math.min(1, e.car.boost + 0.06); e.car.padT = Math.max(e.car.padT, 0.25); if (o.tricks) this.move(e, 'Clean landing'); }
+  }
+  /** One more move in the player's chain. */
+  move(e, what, n = 1) { if (e.kind === 'ai' || e.finish !== null) return; e.combo.n += n; e.combo.t = COMBO_TIME; e.stats.combo = Math.max(e.stats.combo ?? 0, e.combo.n); this.events.push({ t: 'move', slot: e.slot, what, n: e.combo.n }); }
+  _combo(e) { const c = e.combo; if (!c.n) return; if (e.car.mode === GROUND && e.car.drifting < 0.5) c.t -= TICK; if (c.t <= 0) this._bank(e); }
+  _bank(e) { const { n } = e.combo, coins = comboPay(n); e.combo.n = 0; if (coins) { e.coins += coins; this.events.push({ t: 'combo', slot: e.slot, n, coins }); } }
+  dropCombo(e) { if (e.combo.n > 1) this.events.push({ t: 'comboLost', slot: e.slot, n: e.combo.n }); e.combo.n = 0; }
+  nearMiss(e) { if (e.kind === 'ai' || this.time - (e.nearT ?? -9) < 1) return; e.nearT = this.time; e.car.boost = Math.min(1, e.car.boost + 0.05); this.move(e, 'Near miss'); }
+  /** Squeezing past a rival at speed, without touching, is a near miss. */
+  _passes() {
+    for (const e of this.entrants) {
+      if (e.kind === 'ai' || e.finish !== null) continue;
+      for (const o of this.entrants) {
+        if (o === e) continue; const a = e.car, b = o.car, q = this.track.delta(b.s, a.s), was = e.ahead[o.slot]; e.ahead[o.slot] = q;
+        if (was > 0 && q <= 0 && was < 8 && a.mode === GROUND && b.mode === GROUND && a.vx - b.vx > 7 && Math.abs(a.d - b.d) - (a.k.wid + b.k.wid) / 2 < 1.1) this.nearMiss(e);
+      }
+    }
   }
 
   _laps(e) {
@@ -98,7 +128,7 @@ export class Race {
       this.events.push({ t: 'lap', slot: e.slot, lap, time: t });
     }
     e.lap = lap; e.lapStart = e.lap === 1 ? 0 : this.time;
-    if (lap > this.laps) { e.finish = this.time; this.events.push({ t: 'finish', slot: e.slot }); }
+    if (lap > this.laps) { this._bank(e); e.finish = this.time; this.events.push({ t: 'finish', slot: e.slot }); }
   }
 
   _places() {
@@ -110,7 +140,7 @@ export class Race {
   _contacts(cars) {
     for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
       const a = cars[i], b = cars[j];
-      if (a.mode !== GROUND || b.mode !== GROUND || a.ghostT > 0 || b.ghostT > 0) continue;
+      if (a.mode !== GROUND || b.mode !== GROUND || a.ghostT > 0 || b.ghostT > 0 || a.slipT > 0 || b.slipT > 0) continue;
       const ds = this.track.delta(b.s, a.s), dd = b.d - a.d, ox = (a.k.len + b.k.len) / 2 - Math.abs(ds), oy = (a.k.wid + b.k.wid) / 2 - Math.abs(dd);
       if (ox <= 0 || oy <= 0) continue;
       const ma = a.k.mass, mb = b.k.mass, wa = mb / (ma + mb), wb = 1 - wa;
