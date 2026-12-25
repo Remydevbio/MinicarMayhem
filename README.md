@@ -43,6 +43,8 @@ Thirty tracks in nine worlds, three open at the start. Each new track you finish
 
 Coins come from pickups, clean drifts (longer and more sideways pays more, hitting the rail forfeits it), prize money and a bonus for the first win on a track. They buy 11 of the 20 cars (three are yours from the start, six are cup prizes), exposed engines, spoilers, exhausts, bumpers, wheels, toppers, finishes, decals and four upgrades. Parts and upgrades fit every car. Anything can be tried on before buying. Prices and payouts are in `src/data/garage.js`. Progress is stored in the browser.
 
+**My tracks:** build your own track from ten kinds of pieces: straights, turns, spirals, loops, corkscrews, jumps, hills, chicanes and boost pads. The road back to the start is always built for you. If the road runs into itself, the pieces in the way turn red and "Fix it" finds a version that fits. Pick a world and the number of laps, then race seven rivals or your own ghost. Every track has a short code to send to a friend, who pastes it under "Enter a code" (or opens the game with `?code=...`). "Surprise me" makes a random one.
+
 **Cups:** six cups of four races each, points for every place. Finish in the top 3 and the boss challenges you one on one; win and the boss's car is yours. Boss cars (a toaster, a sleigh, a shark, a flying saucer, a pixel car and a dragon) cannot be bought. Beating a boss opens the next cup.
 
 **Daily race:** one race a day with a twist (coin rush, endless boost, loaner cars, lights out, wild room), the same for everybody and open even on tracks you have not reached. The first podium of the day pays 120 coins, 20 more for each day in a row up to 220. Rivals are as fast as your progress so far.

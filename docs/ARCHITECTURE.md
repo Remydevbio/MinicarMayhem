@@ -19,6 +19,16 @@ npm test
 
 Finding a layout that closes without collisions by hand is slow. Write a sketch in `tools/dev/layouts.txt` with `~` before the numbers that may bend and run `node tools/dev/find-layouts.mjs 40 <id>`; it also races each candidate and prints the best to `.cache/layouts.json`. Full-width decks need loops shifted by 20 or more.
 
+## Track builder
+
+A home-made track is data: `{ id, name, theme, laps, pieces }`, each piece a letter and a few option numbers.
+
+- `src/sim/kit.js` has the pieces (`PIECES`), and `assemble(pieces)` turns them into a normal `Track`. It lays the pieces with the same `TrackBuilder` as the built-in tracks, checks that no deck cuts into the space above another, and looks for a way back: turn, straight, turn, tried with several radii, detours and height profiles, including a bridge. It returns the problem and the pieces involved when something does not fit. `repair` and `surprise` search for pieces that do. To add a piece, add it to `PIECES`; its options appear in the builder by themselves. Never reorder pieces' options or `THEMES`: share codes store their positions.
+- `src/data/own.js` makes names safe and reads and writes share codes. Everything that comes from a code or from storage goes through `cleanOwn`.
+- `src/game/own.js` registers a track (`addTrack`) under its `own-<n>` id just before a race, so `Race`, ghosts and the room moments need no special case. A server for online races can do the same with a code.
+- `src/ui/builder.js` holds the screens, `src/render/trackModel.js` the toy on the table.
+- `save.keepOwn` drops lap times and ghost when the pieces change. `save.ownResult` pays by distance and never more than the easiest built-in track; medals on own tracks pay nothing.
+
 ## Cups and bosses
 
 `src/data/cups.js` lists the cups, the field of each race and the points; it knows nothing about screens or storage. `PACE` sets how fast each boss drives, and a test checks that every boss can be beaten by a good driver and not by a slow one. The running cup is `save.cup`, what was won is `save.cups`, and `save.cupResult` banks a race. A chassis with `prize: '<cup id>'` in `src/data/garage.js` is never for sale and never driven by ordinary rivals.

@@ -1,0 +1,93 @@
+import { save } from '../save.js';
+import { THEMES } from '../data/themes.js';
+import { MAX_LAPS, MAX_OWN, NAME_MAX, WORLDS, cleanName, decode, encode, randomName } from '../data/own.js';
+import { MAX_PIECES, PIECES, assemble, piece, repair, surprise } from '../sim/kit.js';
+import { outline } from './hud.js';
+
+const svg = (d, flip) => `<svg viewBox="0 0 24 24" class="ic" ${flip ? 'style="transform:scaleX(-1)"' : ''} aria-hidden="true"><path d="${d}"/></svg>`;
+const ICON = {
+  S: 'M9 21V3M15 21V3', T: 'M6 21v-7a8 8 0 0 1 8-8h6M12 21v-6a3 3 0 0 1 3-3h5', H: 'M4 20c9 2 17-1 17-7S13 4 9 7s-2 9 4 9 6-6 2-7', O: 'M2 20h9c6 0 9-3 9-8a7.500 7.500 0 0 0-15 0c0 5 3 8 9 8h8', C: 'M3 7c6 0 6 10 12 10 4 0 6-3 6-5M3 17c6 0 6-10 12-10 4 0 6 3 6 5', J: 'M2 19h4l4-7M22 19h-4l-3-5M10.500 8.500c1.500-2 3.500-2 5 1',
+  B: 'M2 18c4 0 3-10 6.500-10S11 18 12 18s1-10 4.500-10S19 18 22 18', Z: 'M7 21c0-6 10-5 10-10S7 8 7 3', P: 'M5 13l7-7 7 7M5 20l7-7 7 7',
+};
+/** The palette. Left and right turns are the same piece, but nobody should have to look for them. */
+const BOX = [['S', 'Straight'], ['T', 'Left', { 0: 0 }], ['T', 'Right', { 0: 1 }], ['H', 'Spiral'], ['O', 'Loop'], ['C', 'Corkscrew'], ['J', 'Jump'], ['B', 'Hills'], ['Z', 'Chicane'], ['P', 'Boost']];
+const flips = ([k, v]) => (k === 'T' || k === 'H' || k === 'Z') && v === 0, icon = (p) => svg(ICON[p[0]], flips(p)), label = (p) => (p[0] === 'T' ? `${PIECES.T.opts[0].of[p[1]]} turn` : PIECES[p[0]].name);
+const plan = (d) => `<svg class="mm" viewBox="0 0 100 100"><path d="${d}" fill="none" stroke="#1b1430" stroke-width="6.500" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#fff4dc" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const PROBLEM = { clash: 'The road runs into itself.', back: 'The way back is blocked.', long: 'Too long to get back.' };
+
+/** The screens for home-made tracks: the shelf, the builder and the box for a friend's code. */
+export class Builder {
+  constructor(menus) { this.m = menus; this.outlines = new Map(); }
+  get app() { return this.m.app; }
+
+  shelf() {
+    const card = (t) => {
+      const th = THEMES[t.theme], o = this.outlines.get(JSON.stringify(t.pieces)) ?? { d: '', ok: true, wait: true }, lm = o.ok && t.ref ? this.m.lapMedal(t.id) : null;
+      return `<button class="tcard" style="--c:${th.night ? '#2a1f55' : th.deck}" data-a="build" data-v="${t.id}" ${o.wait ? 'data-wait' : ''} ${t.id === this.id ? 'data-first' : ''}><div class="map">${plan(o.d)}</div><div class="txt"><h3>${t.name}</h3><div class="meta"><span>${o.ok ? `${th.label}, ${t.laps} lap${t.laps > 1 ? 's' : ''}` : 'Needs fixing'}</span>${lm ? `<span>${lm.disc}</span>` : ''}</div></div></button>`;
+    };
+    const full = save.own.length >= MAX_OWN, tool = (a, d, name, text) => `<button class="tcard tool ${full ? 'lock' : ''}" style="--c:#ffc914" data-a="${full ? 'locked' : a}" ${full ? 'data-quiet="1"' : ''}><div class="map">${svg(d)}</div><div class="txt"><h3>${name}</h3><p>${full ? 'The shelf is full. Delete a track first.' : text}</p></div></button>`;
+    this.m.html(`<section class="tracks cups"><header class="head"><button class="btn" data-a="home">Back</button><h2>My tracks</h2><button class="btn" data-a="garage">Garage</button><span class="chip">${save.coins}</span></header><div class="rail">${tool('build', 'M12 4v16M4 12h16', 'New track', 'Snap it together piece by piece')}${save.own.map(card).reverse().join('')}${tool('lucky', 'M4 8c5 0 9 8 16 8M4 16c5 0 9-8 16-8M17 5l3 3-3 3M17 13l3 3-3 3', 'Surprise me', 'A random track that fits')}${tool('code', 'M9 7l-6 5 6 5M15 7l6 5-6 5', 'Enter a code', 'Race a track a friend made')}</div></section>`, 'mine');
+    const f = this.m.root.querySelector('[data-first]'); f?.scrollIntoView({ inline: 'center', block: 'nearest' }); this._draw1();
+  }
+  /** Works out the little maps one at a time, so a full shelf opens at once on a phone too. */
+  _draw1() {
+    const el = this.m.view === 'mine' && this.m.root.querySelector('[data-wait]'); if (!el) return;
+    setTimeout(() => { if (!el.isConnected) return; const t = save.own.find((q) => q.id === el.dataset.v), a = assemble(t.pieces); this.outlines.set(JSON.stringify(t.pieces), { d: a.track ? outline(a.track).d : '', ok: a.ok }); const now = this.outlines.get(JSON.stringify(t.pieces)); el.querySelector('.map').innerHTML = plan(now.d); if (!now.ok) el.querySelector('.meta span').textContent = 'Needs fixing'; el.removeAttribute('data-wait'); this._draw1(); }, 0);
+  }
+  code(wrong = '') {
+    this.m.html(`<section class="modal"><div class="box"><h2>Enter a code</h2><p style="margin:0">Paste the code of a track. It starts with MM1.</p><input class="field" data-field="code" placeholder="MM1/..." aria-label="Track code" autocomplete="off" autocapitalize="off" spellcheck="false" data-first><small class="warn" role="alert">${wrong}</small><div class="btns"><button class="btn" data-a="mine">Cancel</button><button class="btn go" data-a="codego">Build it</button></div></div></section>`, 'code');
+    this.m.root.querySelector('[data-field]').focus();
+  }
+  /** Opens a stored track by id, a new one from `from` ({ name, theme, laps, pieces }), or an empty one. */
+  open(id = null, from = null) {
+    const t = save.own.find((q) => q.id === id); if (!t && this.full()) return this.shelf(); this.id = t?.id ?? null; const s = t ?? from ?? {};
+    this.t = { name: s.name ?? randomName(), theme: s.theme ?? 'playroom', laps: s.laps ?? 3, pieces: (s.pieces ?? []).map((p) => [...p]) }; this.sel = this.t.pieces.length - 1; this.past = []; this.next = []; this.tab = 'kit'; this.sure = false; this.note = ''; this.app.showroom.table(true, (i) => this.tap(i)); if (from) this.store(); this.lay(); this.draw();
+  }
+  /** Opens a track that came as a code; the same one twice stays one track. */
+  receive(got) { const c = encode(got), old = save.own.find((q) => encode(q) === c); old ? this.open(old.id) : this.open(null, got); this.tab = 'about'; if (this.m.view === 'build') this.draw(); }
+  full() { if (save.own.length < MAX_OWN) return false; this.app.audio.play('deny'); return true; }
+  store() { const n = save.keepOwn({ id: this.id, ...this.t }); if (n) this.id = n.id; }
+  /** Works the road out again and shows it on the table. */
+  lay() { const a = this.a = assemble(this.t.pieces); if (a.track) this.app.showroom.model.set(a.track, THEMES[this.t.theme], a.marks); this.paint(); return a; }
+  paint() { if (this.a.track) this.app.showroom.model.paint(this.sel, this.a.bad); }
+  /** One change to the pieces, which can be undone. A change that leaves nothing to draw is refused. */
+  edit(pieces, sel, sound = 'clunk') {
+    const was = [this.t.pieces, this.sel]; this.t.pieces = pieces; this.sel = Math.min(sel, pieces.length - 1); if (pieces.length > MAX_PIECES || !this.lay().track) { [this.t.pieces, this.sel] = was; this.lay(); this.note = 'That is as long as a track can get.'; this.app.audio.play('deny'); return this.draw(false); }
+    this.past.push(was); if (this.past.length > 100) this.past.shift(); this.next = []; this.note = ''; this.store(); this.app.audio.play(this.a.ok ? sound : 'wall', 8); this.draw(false);
+  }
+  step(a, b) { if (!a.length) return this.app.audio.play('deny'); b.push([this.t.pieces, this.sel]); [this.t.pieces, this.sel] = a.pop(); this.note = ''; this.lay(); this.store(); this.draw(false); }
+  tap(i) { if (this.m.view !== 'build') return; this.sel = Math.min(i, this.t.pieces.length - 1); this.tab = 'kit'; this.app.audio.play('nav'); this.paint(); this.draw(false); }
+
+  draw(focus = true) {
+    const { t, a, sel } = this, p = t.pieces[sel], n = t.pieces.length, th = THEMES[t.theme], opt = (act, list, on) => `<div class="opts">${list.map(([v, name]) => `<button class="opt ${on === v ? 'on' : ''}" data-a="${act}" data-v="${v}" aria-pressed="${on === v}">${name}</button>`).join('')}</div>`, sec = (l, h) => `<div><div class="lab">${l}</div>${h}</div>`;
+    const kit = () => `<div class="box10">${BOX.map(([k, name, set], i) => `<button class="pc" data-a="add" data-v="${i}" ${i === 0 ? 'data-first' : ''} ${n >= MAX_PIECES ? 'disabled' : ''}>${icon(piece(k, set))}<span>${name}</span></button>`).join('')}</div>${p ? `<div class="sel"><h3>${label(p)}</h3>${PIECES[p[0]].opts.map((o, i) => `<div class="optrow"><span>${o.name}</span>${opt('opt', o.of.map((x, v) => [`${i}:${v}`, x]), `${i}:${p[i + 1]}`)}</div>`).join('')}</div>` : `<p class="hint">${n ? 'Pick a piece to add it at the start.' : 'Tap a piece to snap it on. The pale road back to the start is built for you.'}</p>`}`;
+    const about = () => sec('Name', `<div class="namer"><input class="field" data-field="name" maxlength="${NAME_MAX}" value="${t.name}" aria-label="Track name" autocomplete="off" spellcheck="false"><button class="btn" data-a="rename">Shuffle</button></div>`) + sec('World', opt('world', WORLDS.map((w) => [w, THEMES[w].label]), t.theme)) + sec('Laps', opt('laps', Array.from({ length: MAX_LAPS }, (_, i) => [String(i + 1), String(i + 1)]), String(t.laps)))
+      + sec('Share', `<div class="namer"><input class="field code" readonly value="${encode(t)}" aria-label="Track code"><button class="btn" data-a="copy">Copy code</button></div>`) + `<div class="namer"><button class="btn" data-a="twin" ${this.id ? '' : 'disabled'}>Make a copy</button><button class="btn ${this.sure ? 'danger' : ''}" data-a="bin" ${this.id ? '' : 'disabled'}>${this.sure ? 'Really delete it?' : 'Delete track'}</button></div>`;
+    const at = this.m.root.querySelector('.strip')?.scrollLeft ?? 0, secs = Math.round((a.track?.length ?? 0) / 76), state = this.note || (a.ok ? `About ${secs} s a lap` : PROBLEM[a.problem]);
+    const foot = a.ok ? `<span><small>${state}</small></span><button class="btn" data-a="ownrace" data-v="trial">Time trial</button><button class="btn go" data-a="ownrace" data-v="race">Race</button>` : `<span><b>${state}</b><small>${a.bad.length ? 'The red pieces are in the way.' : 'Try another height or turn.'}</small></span><button class="btn go" data-a="fix">Fix it</button>`;
+    this.m.html(`<section class="garage build"><div class="stage"><button class="btn" data-a="mine">Back</button></div><div class="bench"><div class="tools"><button class="btn" data-a="undo" ${this.past.length ? '' : 'disabled'}>Undo</button><button class="btn" data-a="redo" ${this.next.length ? '' : 'disabled'}>Redo</button><button class="btn" data-a="take" ${p ? '' : 'disabled'}>Remove</button></div><div class="strip" role="group" aria-label="Pieces"><button class="pc ${sel < 0 ? 'on' : ''}" data-a="sel" data-v="-1" aria-label="Start">Start</button>${t.pieces.map((q, i) => `<button class="pc ${i === sel ? 'on' : ''} ${a.bad.includes(i) ? 'bad' : ''}" data-a="sel" data-v="${i}" aria-label="${i + 1}: ${label(q)}">${icon(q)}</button>`).join('')}</div></div>
+      <aside class="panel" style="--c:${th.night ? '#2a1f55' : th.deck}"><div class="tabs" role="tablist">${[['kit', 'Pieces'], ['about', 'Track']].map(([k, name]) => `<button role="tab" aria-selected="${k === this.tab}" data-a="btab" data-v="${k}">${name}</button>`).join('')}</div><div class="scroll">${this.tab === 'kit' ? kit() : about()}</div><div class="buy ${a.ok ? '' : 'trouble'}" role="status">${foot}</div></aside></section>`, 'build', focus); const st = this.m.root.querySelector('.strip'); st.scrollLeft = at; if (focus || this.seen !== sel) st.querySelector('.on')?.scrollIntoView({ inline: 'center', block: 'nearest' }); this.seen = sel;
+  }
+
+  field(k, v) { if (k === 'name') { this.t.name = cleanName(v) || 'My track'; this.store(); } }
+  /** Every action of these screens. Returns false for those that belong to the menus. */
+  act(a, v, el) {
+    const { app } = this, { t } = this;
+    const F = {
+      mine: () => { this.leave(); this.shelf(); }, build: () => this.open(v), lucky: () => { if (this.full()) return; this.open(null, { theme: WORLDS[Math.floor(Math.random() * WORLDS.length)], pieces: surprise((Math.random() * 1e9) | 0) }); app.audio.play('trickDone'); },
+      code: () => this.code(), codego: () => { const got = decode(this.m.root.querySelector('[data-field=code]').value); if (!got) { app.audio.play('deny'); return this.code('That code does not work. Check that all of it was copied.'); } this.receive(got); },
+      add: () => { const [k, , set] = BOX[v], at = this.sel + 1; this.edit([...t.pieces.slice(0, at), piece(k, set), ...t.pieces.slice(at)], at); }, sel: () => { this.sel = +v; this.tab = 'kit'; this.note = ''; this.paint(); this.draw(false); },
+      opt: () => { const [i, x] = v.split(':').map(Number), l = t.pieces.map((p) => [...p]); if (l[this.sel][i + 1] === x) return; l[this.sel][i + 1] = x; this.edit(l, this.sel); }, take: () => { if (this.sel >= 0) this.edit(t.pieces.filter((_, i) => i !== this.sel), Math.max(this.sel - 1, t.pieces.length > 1 ? 0 : -1), 'pop'); },
+      undo: () => this.step(this.past, this.next), redo: () => this.step(this.next, this.past), btab: () => { this.tab = v; this.sure = false; this.draw(false); this.m.root.querySelector('.scroll').scrollTop = 0; },
+      fix: () => { el.disabled = true; el.textContent = 'Fixing'; setTimeout(() => { const r = repair(t.pieces, { seed: (Math.random() * 1e9) | 0, ms: 1800 }); if (this.m.view !== 'build') return; if (r) this.edit(r.pieces, this.sel, 'trickDone'); else { this.note = 'No luck. Take a red piece out.'; app.audio.play('deny'); this.draw(false); } }, 60); },
+      world: () => { t.theme = v; this.store(); this.lay(); this.draw(false); }, laps: () => { t.laps = +v; this.store(); this.draw(false); }, rename: () => { t.name = randomName(); this.store(); this.draw(false); },
+      copy: async () => { const f = this.m.root.querySelector('.code'); f.select(); let ok = false; try { await navigator.clipboard.writeText(f.value); ok = true; } catch { try { ok = document.execCommand('copy'); } catch { /* left selected, so it can be copied by hand */ } } if (el.isConnected) el.textContent = ok ? 'Copied' : 'Press copy'; },
+      twin: () => { if (this.full()) return; this.open(null, { ...t, name: cleanName(`${t.name.slice(0, NAME_MAX - 2)} 2`) }); }, bin: () => { if (!this.sure) { this.sure = true; return this.draw(false); } save.dropOwn(this.id); this.id = null; this.leave(); this.shelf(); app.audio.play('pop'); },
+      ownrace: () => { this.store(); app.race(this.id, v); },
+    };
+    if (!F[a]) { if (this.m.view === 'build' || this.m.view === 'mine') this.leave(); return false; } F[a](); return true;
+  }
+  leave() { this.app.showroom.table(false); }
+  /** Keys that only make sense here. */
+  key(e) { if (this.m.view !== 'build') return; const z = e.code === 'KeyZ' || e.key === 'z', c = e.ctrlKey || e.metaKey; if (c && z) { this.act(e.shiftKey ? 'redo' : 'undo'); e.preventDefault(); } else if (c && e.key === 'y') { this.act('redo'); e.preventDefault(); } else if (e.key === 'Delete' || e.key === 'Backspace') { this.act('take'); e.preventDefault(); } }
+}

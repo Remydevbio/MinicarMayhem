@@ -168,9 +168,12 @@ export const TRACKS = [
   },
 ];
 
-const cache = new Map();
+const cache = new Map(), own = new Map();
+/** Makes a home-made track known to the game: `def` like the ones above, with the finished `track` in place of `build`. */
+export function addTrack(def, track) { if (TRACKS.some((t) => t.id === def.id)) throw new Error('Taken: ' + def.id); own.set(def.id, def); cache.set(def.id, track); }
+export const findTrack = (id) => TRACKS.find((t) => t.id === id) ?? own.get(id);
 export function getTrack(id) {
-  const def = TRACKS.find((t) => t.id === id);
+  const def = findTrack(id);
   if (!def) throw new Error('Unknown track ' + id);
   if (!cache.has(id)) {
     const b = new TrackBuilder();

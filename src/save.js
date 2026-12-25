@@ -2,10 +2,11 @@ import { TRACKS, unlockedCount } from './sim/tracks.js';
 import { defaultCar, fixLook, CHASSIS, UPGRADES, partPrice, chassis, prize, FIRST_WIN, MEDALS, medalFor } from './data/garage.js';
 import { dayNumber, dailyBonus } from './sim/daily.js';
 import { CUPS, POINTS, cupTable, newCup, scoreCup } from './data/cups.js';
+import { MAX_OWN, cleanOwn } from './data/own.js';
 import REFS from './data/medals.json' with { type: 'json' };
 const KEY = 'minicar-mayhem-v1', GHOST = 'minicar-ghost-';
 const fresh = () => ({
-  coins: 0, podiums: {}, best: {}, owned: CHASSIS.filter((c) => !c.price && !c.prize).map((c) => c.id), parts: [], cars: {}, tuned: {}, current: 'bolt', last: TRACKS[0].id, perfect: 0, medalPaid: {}, daily: { key: null, place: null, won: null, streak: 0 }, cup: null, cups: {},
+  coins: 0, podiums: {}, best: {}, owned: CHASSIS.filter((c) => !c.price && !c.prize).map((c) => c.id), parts: [], cars: {}, tuned: {}, current: 'bolt', last: TRACKS[0].id, perfect: 0, medalPaid: {}, daily: { key: null, place: null, won: null, streak: 0 }, cup: null, cups: {}, own: [], ownNext: 1,
   settings: { quality: 'auto', music: 0.5, sfx: 0.8, tilt: false, autoGas: matchMedia('(pointer: coarse)').matches, shake: true },
 });
 export class Save {
@@ -14,10 +15,11 @@ export class Save {
     const f = fresh(); Object.assign(this, f, d, { settings: { ...f.settings, ...d.settings } });
     // upgrades used to belong to one car each; now they fit them all, so keep the best of every kind
     if (this.levels) { for (const l of Object.values(this.levels)) for (const u of UPGRADES) this.tuned[u.id] = Math.max(this.tuned[u.id] ?? 0, l[u.id] ?? 0); delete this.levels; }
+    this.own = (Array.isArray(this.own) ? this.own : []).filter((t) => /^own-\d+$/.test(t?.id)).map((t) => ({ id: t.id, ref: t.ref > 0 ? t.ref : null, ...cleanOwn(t) }));
     for (const id of Object.keys(this.cars)) this.cars[id] = fixLook({ ...defaultCar(id), ...this.cars[id] });
   }
   write() { try { localStorage.setItem(KEY, JSON.stringify({ ...this })); } catch { /* as above */ } }
-  reset() { Object.assign(this, fresh()); this.write(); try { for (const t of TRACKS) localStorage.removeItem(GHOST + t.id); } catch { /* as above */ } }
+  reset() { const ids = [...TRACKS, ...this.own]; Object.assign(this, fresh()); this.write(); try { for (const t of ids) localStorage.removeItem(GHOST + t.id); } catch { /* as above */ } }
   look(id = this.current) { return { ...defaultCar(id), ...this.cars[id], chassis: id }; }
   setLook(patch) { this.cars[this.current] = { ...this.look(), ...patch }; this.write(); }
   lv() { return this.tuned; }
@@ -29,10 +31,26 @@ export class Save {
   /** Boss cars have no price: they can only be won. */
   buyCar(id) { const c = chassis(id); if (c.prize || this.owned.includes(id) || !this.pay(c.price)) return false; this._own(id); this.current = id; this.write(); return true; }
   get unlocked() { return unlockedCount(this.podiums); }
-  medal(trackId) { return medalFor(REFS[trackId], this.best[trackId]); }
+  /** The lap time that medals are measured against. */
+  ref(trackId) { return REFS[trackId] ?? this.own.find((t) => t.id === trackId)?.ref ?? null; }
+  medal(trackId) { const ref = this.ref(trackId); return ref ? medalFor(ref, this.best[trackId]) : 0; }
+  /** Keeps a home-made track: a new one gets an id. New pieces make another road, so its lap times go. Returns null when the shelf is full. */
+  keepOwn(t) {
+    const c = cleanOwn(t), old = this.own.find((q) => q.id === t.id); if (!old && this.own.length >= MAX_OWN) return null;
+    if (!old) { const n = { id: `own-${this.ownNext++}`, ref: null, ...c }; this.own.push(n); this.write(); return n; }
+    if (JSON.stringify(old.pieces) !== JSON.stringify(c.pieces)) { old.ref = null; this._forget(old.id); } Object.assign(old, c); this.write(); return old;
+  }
+  dropOwn(id) { this.own = this.own.filter((t) => t.id !== id); this._forget(id); this.write(); }
+  _forget(id) { delete this.best[id]; try { localStorage.removeItem(GHOST + id); } catch { /* as above */ } }
+  /** Banks a race on a home-made track. It pays for the distance driven and never more than an easy track, so building coin machines is no use. */
+  ownResult(track, length, place, best, coins) {
+    const record = this._best(track.id, best), pay = Math.round((prize(place, 1) * 0.6 * Math.min(1, (length * track.laps) / 7500)) / 5) * 5; this.coins += pay + coins; this.write();
+    return { record, prize: pay, bonus: 0, earned: pay + coins, medal: null, medalCoins: 0, opened: null };
+  }
+  _best(trackId, best) { const record = best != null && (!this.best[trackId] || best < this.best[trackId]); if (record) this.best[trackId] = best; return record; }
   /** Stores a best lap and pays for medals reached for the first time. */
   lap(trackId, best) {
-    const record = best != null && (!this.best[trackId] || best < this.best[trackId]); if (record) this.best[trackId] = best;
+    const record = this._best(trackId, best);
     const paid = this.medalPaid[trackId] ?? 0, now = this.medal(trackId), won = MEDALS.slice(paid, now), coins = won.reduce((s, m) => s + m[2], 0);
     if (won.length) this.medalPaid[trackId] = now; this.coins += coins; return { record, medal: won.at(-1)?.[0] ?? null, medalCoins: coins };
   }
@@ -40,7 +58,10 @@ export class Save {
   ghost(trackId) { try { return JSON.parse(localStorage.getItem(GHOST + trackId)); } catch { return null; } }
   keepGhost(trackId, g) { const old = this.ghost(trackId); if (!g || (old && old.time <= g.time)) return false; try { localStorage.setItem(GHOST + trackId, JSON.stringify(g)); return true; } catch { return false; } }
   /** Banks a time trial. */
-  trial(track, best) { const out = this.lap(track.id, best); this.write(); return { ...out, earned: out.medalCoins }; }
+  trial(track, best) {
+    if (track.own) { const was = this.medal(track.id), record = this._best(track.id, best), now = this.medal(track.id); this.write(); return { record, medal: now > was ? MEDALS[now - 1][0] : null, medalCoins: 0, earned: 0 }; }
+    const out = this.lap(track.id, best); this.write(); return { ...out, earned: out.medalCoins };
+  }
   /** Days in a row with a podium, as it stands on day `key`. A missed day starts again. */
   streak(key) { const { won, streak } = this.daily; return won && dayNumber(key) - dayNumber(won) <= 1 ? streak : 0; }
   /** Banks the race of the day. The first podium of the day pays the bonus; tracks and lap records are left alone. */
