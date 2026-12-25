@@ -2,7 +2,7 @@ import { TRACKS, unlockedCount } from './sim/tracks.js';
 import { defaultCar, fixLook, CHASSIS, UPGRADES, partPrice, chassis, prize, FIRST_WIN, MEDALS, medalFor } from './data/garage.js';
 import { dayNumber, dailyBonus } from './sim/daily.js';
 import { CUPS, POINTS, cupTable, newCup, scoreCup } from './data/cups.js';
-import { MAX_OWN, cleanOwn } from './data/own.js';
+import { MAX_OWN, cleanOwn, encode } from './data/own.js';
 import REFS from './data/medals.json' with { type: 'json' };
 const KEY = 'minicar-mayhem-v1', GHOST = 'minicar-ghost-';
 const fresh = () => ({
@@ -39,6 +39,12 @@ export class Save {
     const c = cleanOwn(t), old = this.own.find((q) => q.id === t.id); if (!old && this.own.length >= MAX_OWN) return null;
     if (!old) { const n = { id: `own-${this.ownNext++}`, ref: null, ...c }; this.own.push(n); this.write(); return n; }
     if (JSON.stringify(old.pieces) !== JSON.stringify(c.pieces)) { old.ref = null; this._forget(old.id); } Object.assign(old, c); this.write(); return old;
+  }
+  /** Adds tracks from a file or a list of codes. What is on the shelf stays as it is. Returns how many were { added, same, left }. */
+  addOwn(list) {
+    const have = new Set(this.own.map(encode)), out = { added: 0, same: 0, left: 0 };
+    for (const t of list) { const c = encode(t); if (have.has(c)) out.same++; else if (this.own.length >= MAX_OWN) out.left++; else { have.add(c); this.own.push({ id: `own-${this.ownNext++}`, ref: null, ...cleanOwn(t) }); out.added++; } }
+    if (out.added) this.write(); return out;
   }
   dropOwn(id) { this.own = this.own.filter((t) => t.id !== id); this._forget(id); this.write(); }
   _forget(id) { delete this.best[id]; try { localStorage.removeItem(GHOST + id); } catch { /* as above */ } }

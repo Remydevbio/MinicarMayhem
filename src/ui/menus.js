@@ -21,7 +21,7 @@ export class Menus {
   }
   html(h, view, focus = true) {
     const old = document.activeElement?.dataset, key = old?.a ? `[data-a="${old.a}"]${old.v ? `[data-v="${CSS.escape(old.v)}"]` : ''}` : null, sc = this.root.querySelector('.scroll')?.scrollTop;
-    this.root.innerHTML = h; this.view = view; const { showroom } = this.app, stage = { mine: 'tracks', code: 'tracks', cups: 'tracks', cup: 'garage', won: 'garage' }[view] ?? view; if (['home', 'garage', 'tracks'].includes(stage)) showroom.view = stage;
+    this.root.innerHTML = h; this.view = view; const { showroom } = this.app, stage = { mine: 'tracks', code: 'tracks', files: 'tracks', cups: 'tracks', cup: 'garage', won: 'garage' }[view] ?? view; if (['home', 'garage', 'tracks'].includes(stage)) showroom.view = stage;
     if (this.guest && !['cup', 'won'].includes(view)) { this.guest = false; showroom.setCar(save.look()); }
     if (!focus && sc) this.root.querySelector('.scroll').scrollTop = sc;
     const el = (!focus && key && this.root.querySelector(key)) || this.root.querySelector('[data-first]') || this.root.querySelector('button'); if (this.app.input.source !== 'touch') el?.focus({ preventScroll: !focus, focusVisible: this.app.input.source === 'pad' || undefined });
@@ -152,7 +152,7 @@ export class Menus {
   nav(d) {
     if (!this.view) return false; const cur = document.activeElement, all = [...this.root.querySelectorAll('button:not([disabled]),input')].filter((e) => e.offsetParent !== null);
     if (d === 'ok') { if (cur?.tagName === 'BUTTON' && this.root.contains(cur)) { if (this.app.input.source === 'pad') cur.click(); return this.app.input.source === 'pad'; } all[0]?.focus(); return true; }
-    if (d === 'back') { const b = { tracks: 'home', daily: 'home', mine: 'home', build: 'mine', code: 'mine', cups: 'home', cup: 'cups', won: 'cups', garage: this.from === 'tracks' ? 'tracks' : 'home', settings: 'back', controls: 'back', pause: 'resume', results: 'quit' }[this.view]; if (b) { this.app.audio.play('nav'); this.act(b); } return !!b; }
+    if (d === 'back') { const b = { tracks: 'home', daily: 'home', mine: 'home', build: 'mine', code: 'mine', files: 'mine', cups: 'home', cup: 'cups', won: 'cups', garage: this.from === 'tracks' ? 'tracks' : 'home', settings: 'back', controls: 'back', pause: 'resume', results: 'quit' }[this.view]; if (b) { this.app.audio.play('nav'); this.act(b); } return !!b; }
     if (!this.root.contains(cur) || cur === document.body) { (this.root.querySelector('[data-first]') ?? all[0])?.focus(); return true; }
     if (cur.type === 'range' && (d === 'left' || d === 'right')) { cur.value = +cur.value + (d === 'right' ? 1 : -1) * +cur.step * 2; cur.dispatchEvent(new Event('input', { bubbles: true })); return true; }
     const a = cur.getBoundingClientRect(), ax = (a.left + a.right) / 2, ay = (a.top + a.bottom) / 2, h = d === 'left' || d === 'right', sg = d === 'right' || d === 'down' ? 1 : -1; let best = null, bs = 1e9;

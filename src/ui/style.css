@@ -142,3 +142,4 @@ input[type=range]{width:100%;accent-color:var(--orange);touch-action:none;height
 @media (max-height:460px){.home{gap:calc(var(--u)*.95)}.tcard p{display:none}.trial .tcard:not(.lock) p,.cups .tcard p{display:block;min-height:0}.head h2{font-size:1.9em}}
 @media (prefers-reduced-motion:reduce){.pop,.tcard{animation:none;transition:none}}
 @media (orientation:portrait) and (pointer:coarse){#touch{--t:min(19vw,92px)}.steer{width:54%;height:45%;gap:12px}.steer .tb{width:calc(var(--t)*1.12)}#touch .pz{right:var(--pad);top:calc(max(10px,env(safe-area-inset-top)) + var(--u)*11.5)}.is-touch .dash{bottom:calc(max(16px,env(safe-area-inset-bottom)) + min(19vw,92px)*2 + 40px)}}
+.box.files{max-width:min(92vw,calc(var(--u)*36))}.files p{margin:0;font-size:1.15em}.files .btn{min-height:42px;text-align:center}.files .two{display:grid;grid-template-columns:1fr 1fr;gap:1em;margin-bottom:.3em}.files .note{min-height:1.25em;font-size:1.1em}

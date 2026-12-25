@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_OWN, NAME_MAX, WORLDS, cleanName, cleanOwn, decode, encode, randomName } from '../src/data/own.js';
+import { MAX_OWN, NAME_MAX, WORLDS, cleanName, cleanOwn, decode, decodeAll, encode, randomName, shelfFile } from '../src/data/own.js';
 import { PIECES, piece } from '../src/sim/kit.js';
 import { TRACKS } from '../src/sim/tracks.js';
 import { rng } from '../src/sim/rng.js';
@@ -13,6 +13,16 @@ test('codes: there and back for any track', () => { const r = rng(4), K = Object
 test('codes: one wrong letter is noticed, rubbish is refused', () => {
   const c = encode(mine()); let missed = 0; for (let i = 4; i < c.length; i++) for (const x of '0T/a') { if (c[i] === x) continue; if (decode(c.slice(0, i) + x + c.slice(i + 1))) missed++; } assert.ok(missed <= 1, `${missed} mistakes went unnoticed`);
   for (const s of ['', null, undefined, 'hello', 'MM1/', 'MM1/03//x/00', 'MM2/03/P1/x/00', c.slice(0, -4), 'MM1/03/' + 'P1'.repeat(5000) + '/x/00']) assert.equal(decode(s), null);
+});
+test('a file with the whole shelf: there and back, with damage noticed', () => {
+  const r = rng(9), K = Object.keys(PIECES), list = Array.from({ length: MAX_OWN }, (_, i) => cleanOwn({ name: i % 4 ? `${randomName(r).slice(0, 16)} ${i}` : `東京 ${i} 🚗`, theme: WORLDS[i % WORLDS.length], laps: 1 + (i % 5), pieces: Array.from({ length: 32 }, () => { const k = K[Math.floor(r() * K.length)]; return [k, ...PIECES[k].opts.map((o) => Math.floor(r() * o.of.length))]; }) })), f = shelfFile(list);
+  assert.deepEqual(decodeAll(f), { tracks: list, bad: 0 }); for (const s of [f.replace(/\n/g, '\r\n'), f.replace(/\n/g, ''), list.map(encode).join(' '), f + f, `\ufeff${f}`]) assert.deepEqual(decodeAll(s), { tracks: list, bad: 0 }, 'other line ends, no line ends, doubles');
+  const hurt = decodeAll(f.replace(encode(list[3]), encode(list[3]).slice(0, -5))); assert.equal(hurt.bad, 1); assert.equal(hurt.tracks.length, MAX_OWN - 1); for (const s of ['', null, undefined, 'hello', '\0\u0001PNG', 'x'.repeat(1e6)]) assert.deepEqual(decodeAll(s), { tracks: [], bad: 0 }); const t0 = performance.now(); decodeAll('MM1/'.repeat(5e5)); decodeAll('MM1/00/' + 'S1'.repeat(1e5)); assert.ok(performance.now() - t0 < 2000, 'a hostile file does not hang the game');
+});
+test('loading adds, never replaces, and stops when the shelf is full', async () => {
+  const s = await load(), a = s.keepOwn(mine()); s.best[a.id] = 20; a.ref = 21; const twin = cleanOwn(mine()), fresh = (i) => cleanOwn(mine({ name: `Number ${i}` }));
+  assert.deepEqual(s.addOwn([twin, fresh(1), fresh(1), fresh(2)]), { added: 2, same: 2, left: 0 }); assert.deepEqual(s.own.map((t) => t.id), ['own-1', 'own-2', 'own-3']); assert.equal(s.best['own-1'], 20); assert.equal(s.own[0].ref, 21); assert.deepEqual(JSON.parse(store.get('minicar-mayhem-v1')).own, s.own, 'stored at once');
+  assert.deepEqual(s.addOwn(Array.from({ length: 50 }, (_, i) => fresh(i + 1))), { added: MAX_OWN - 3, same: 2, left: 50 - 2 - (MAX_OWN - 3) }); assert.equal(s.own.length, MAX_OWN); assert.equal(new Set(s.own.map((t) => t.id)).size, MAX_OWN); assert.deepEqual(s.addOwn([]), { added: 0, same: 0, left: 0 });
 });
 test('names can never carry markup', () => { assert.ok(!/[<>&"'`]/.test(cleanName('<b>&"\'`x'))); assert.equal(cleanName('  a \n\t b '), 'a b'); assert.equal([...cleanName('🚗'.repeat(60))].length, NAME_MAX); assert.equal(cleanOwn({ name: '<>' }).name, 'My track'); });
 

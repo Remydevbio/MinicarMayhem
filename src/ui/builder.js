@@ -1,8 +1,9 @@
 import { save } from '../save.js';
 import { THEMES } from '../data/themes.js';
-import { MAX_LAPS, MAX_OWN, NAME_MAX, WORLDS, cleanName, decode, encode, randomName } from '../data/own.js';
+import { MAX_LAPS, MAX_OWN, NAME_MAX, WORLDS, cleanName, decode, decodeAll, encode, randomName, shelfFile } from '../data/own.js';
 import { MAX_PIECES, PIECES, assemble, piece, repair, surprise } from '../sim/kit.js';
 import { outline } from './hud.js';
+import { copyText, saveText } from './files.js';
 
 const svg = (d, flip) => `<svg viewBox="0 0 24 24" class="ic" ${flip ? 'style="transform:scaleX(-1)"' : ''} aria-hidden="true"><path d="${d}"/></svg>`;
 const ICON = {
@@ -13,6 +14,7 @@ const ICON = {
 const BOX = [['S', 'Straight'], ['T', 'Left', { 0: 0 }], ['T', 'Right', { 0: 1 }], ['H', 'Spiral'], ['O', 'Loop'], ['C', 'Corkscrew'], ['J', 'Jump'], ['B', 'Hills'], ['Z', 'Chicane'], ['P', 'Boost']];
 const flips = ([k, v]) => (k === 'T' || k === 'H' || k === 'Z') && v === 0, icon = (p) => svg(ICON[p[0]], flips(p)), label = (p) => (p[0] === 'T' ? `${PIECES.T.opts[0].of[p[1]]} turn` : PIECES[p[0]].name);
 const plan = (d) => `<svg class="mm" viewBox="0 0 100 100"><path d="${d}" fill="none" stroke="#1b1430" stroke-width="6.500" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#fff4dc" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const some = (n) => `${n} track${n === 1 ? '' : 's'}`;
 const PROBLEM = { clash: 'The road runs into itself.', back: 'The way back is blocked.', long: 'Too long to get back.' };
 
 /** The screens for home-made tracks: the shelf, the builder and the box for a friend's code. */
@@ -25,8 +27,8 @@ export class Builder {
       const th = THEMES[t.theme], o = this.outlines.get(JSON.stringify(t.pieces)) ?? { d: '', ok: true, wait: true }, lm = o.ok && t.ref ? this.m.lapMedal(t.id) : null;
       return `<button class="tcard" style="--c:${th.night ? '#2a1f55' : th.deck}" data-a="build" data-v="${t.id}" ${o.wait ? 'data-wait' : ''} ${t.id === this.id ? 'data-first' : ''}><div class="map">${plan(o.d)}</div><div class="txt"><h3>${t.name}</h3><div class="meta"><span>${o.ok ? `${th.label}, ${t.laps} lap${t.laps > 1 ? 's' : ''}` : 'Needs fixing'}</span>${lm ? `<span>${lm.disc}</span>` : ''}</div></div></button>`;
     };
-    const full = save.own.length >= MAX_OWN, tool = (a, d, name, text) => `<button class="tcard tool ${full ? 'lock' : ''}" style="--c:#ffc914" data-a="${full ? 'locked' : a}" ${full ? 'data-quiet="1"' : ''}><div class="map">${svg(d)}</div><div class="txt"><h3>${name}</h3><p>${full ? 'The shelf is full. Delete a track first.' : text}</p></div></button>`;
-    this.m.html(`<section class="tracks cups"><header class="head"><button class="btn" data-a="home">Back</button><h2>My tracks</h2><button class="btn" data-a="garage">Garage</button><span class="chip">${save.coins}</span></header><div class="rail">${tool('build', 'M12 4v16M4 12h16', 'New track', 'Snap it together piece by piece')}${save.own.map(card).reverse().join('')}${tool('lucky', 'M4 8c5 0 9 8 16 8M4 16c5 0 9-8 16-8M17 5l3 3-3 3M17 13l3 3-3 3', 'Surprise me', 'A random track that fits')}${tool('code', 'M9 7l-6 5 6 5M15 7l6 5-6 5', 'Enter a code', 'Race a track a friend made')}</div></section>`, 'mine');
+    const full = save.own.length >= MAX_OWN, tool = (a, d, name, text, no = full) => `<button class="tcard tool ${no ? 'lock' : ''}" style="--c:#ffc914" data-a="${no ? 'locked' : a}" ${no ? 'data-quiet="1"' : ''}><div class="map">${svg(d)}</div><div class="txt"><h3>${name}</h3><p>${no ? 'The shelf is full. Delete a track first.' : text}</p></div></button>`;
+    this.m.html(`<section class="tracks cups"><header class="head"><button class="btn" data-a="home">Back</button><h2>My tracks</h2><button class="btn" data-a="garage">Garage</button><span class="chip">${save.coins}</span></header><div class="rail">${tool('build', 'M12 4v16M4 12h16', 'New track', 'Snap it together piece by piece')}${save.own.map(card).reverse().join('')}${tool('lucky', 'M4 8c5 0 9 8 16 8M4 16c5 0 9-8 16-8M17 5l3 3-3 3M17 13l3 3-3 3', 'Surprise me', 'A random track that fits')}${tool('code', 'M9 7l-6 5 6 5M15 7l6 5-6 5', 'Enter a code', 'Race a track a friend made')}${tool('files', 'M4 14v6h16v-6M8 11V3M5 6l3-3 3 3M16 3v8M13 8l3 3 3-3', 'Save or load', 'All your tracks in one file', false)}</div></section>`, 'mine');
     const f = this.m.root.querySelector('[data-first]'); f?.scrollIntoView({ inline: 'center', block: 'nearest' }); this._draw1();
   }
   /** Works out the little maps one at a time, so a full shelf opens at once on a phone too. */
@@ -35,8 +37,21 @@ export class Builder {
     setTimeout(() => { if (!el.isConnected) return; const t = save.own.find((q) => q.id === el.dataset.v), a = assemble(t.pieces); this.outlines.set(JSON.stringify(t.pieces), { d: a.track ? outline(a.track).d : '', ok: a.ok }); const now = this.outlines.get(JSON.stringify(t.pieces)); el.querySelector('.map').innerHTML = plan(now.d); if (!now.ok) el.querySelector('.meta span').textContent = 'Needs fixing'; el.removeAttribute('data-wait'); this._draw1(); }, 0);
   }
   code(wrong = '') {
-    this.m.html(`<section class="modal"><div class="box"><h2>Enter a code</h2><p style="margin:0">Paste the code of a track. It starts with MM1.</p><input class="field" data-field="code" placeholder="MM1/..." aria-label="Track code" autocomplete="off" autocapitalize="off" spellcheck="false" data-first><small class="warn" role="alert">${wrong}</small><div class="btns"><button class="btn" data-a="mine">Cancel</button><button class="btn go" data-a="codego">Build it</button></div></div></section>`, 'code');
+    this.m.html(`<section class="modal"><div class="box"><h2>Enter a code</h2><p style="margin:0">Paste the code of a track, or several at once. A code starts with MM1.</p><input class="field" data-field="code" placeholder="MM1/..." aria-label="Track code" autocomplete="off" autocapitalize="off" spellcheck="false" data-first><small class="warn" role="alert">${wrong}</small><div class="btns"><button class="btn" data-a="mine">Cancel</button><button class="btn go" data-a="codego">Build it</button></div></div></section>`, 'code');
     this.m.root.querySelector('[data-field]').focus();
+  }
+  /** The whole shelf in and out: as a file, or as text for places where files are awkward. */
+  files(note = '', bad = false) {
+    const n = save.own.length, no = n ? '' : 'disabled';
+    this.m.html(`<section class="modal"><div class="box files"><h2>Save or load tracks</h2><p>${n ? `You have ${some(n)}. Keep a copy, or take them to another device.` : 'Your shelf is empty. Load a file to fill it.'}</p>
+      <div class="two"><button class="btn go" data-a="fsave" ${no} ${n ? 'data-first' : ''}>Save to a file</button><button class="btn go" data-a="fload" ${n ? '' : 'data-first'}>Load a file</button></div>${n ? `<div class="namer"><input class="field code" readonly value="${save.own.map(encode).join(' ')}" aria-label="All track codes"><button class="btn" data-a="fcopy">Copy all codes</button></div>` : ''}
+      <small>Lap times and ghosts stay on this device.</small><b class="note ${bad ? 'warn' : ''}" role="status">${note}</b><input type="file" accept=".txt,text/plain" hidden><div class="btns"><button class="btn" data-a="mine">Back</button></div></div></section>`, 'files', false);
+    this.m.root.querySelector('[type=file]').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; let text = ''; try { text = await f.slice(0, 200000).text(); } catch { /* reported below as a file without tracks */ } if (this.m.view === 'files') this.unpack(text); };
+  }
+  /** Puts every track of a text on the shelf and says what happened. */
+  unpack(text) {
+    const { tracks, bad } = decodeAll(text), r = save.addOwn(tracks), l = []; if (r.added) l.push(`${some(r.added)} added.`); if (r.same) l.push(`${r.same} already here.`); if (r.left) l.push(`No room for ${r.left}: ${MAX_OWN} is the limit.`); if (bad) l.push(`${bad} damaged.`);
+    this.app.audio.play(r.added ? 'trickDone' : 'deny'); this.files(l.join(' ') || 'No tracks in that file.', !r.added && !r.same || r.left > 0 || bad > 0);
   }
   /** Opens a stored track by id, a new one from `from` ({ name, theme, laps, pieces }), or an empty one. */
   open(id = null, from = null) {
@@ -75,13 +90,15 @@ export class Builder {
     const { app } = this, { t } = this;
     const F = {
       mine: () => { this.leave(); this.shelf(); }, build: () => this.open(v), lucky: () => { if (this.full()) return; this.open(null, { theme: WORLDS[Math.floor(Math.random() * WORLDS.length)], pieces: surprise((Math.random() * 1e9) | 0) }); app.audio.play('trickDone'); },
-      code: () => this.code(), codego: () => { const got = decode(this.m.root.querySelector('[data-field=code]').value); if (!got) { app.audio.play('deny'); return this.code('That code does not work. Check that all of it was copied.'); } this.receive(got); },
+      code: () => this.code(), codego: () => { const text = this.m.root.querySelector('[data-field=code]').value, got = decode(text); if (decodeAll(text).tracks.length > 1) return this.unpack(text); if (!got) { app.audio.play('deny'); return this.code('That code does not work. Check that all of it was copied.'); } this.receive(got); },
+      files: () => this.files(), fload: () => this.m.root.querySelector('[type=file]').click(), fcopy: async () => { const f = this.m.root.querySelector('.code'), ok = await copyText(f.value, f); if (el.isConnected) el.textContent = ok ? 'Copied' : 'Press copy'; },
+      fsave: async () => { el.disabled = true; const n = save.own.length, r = await saveText('minicar-tracks.txt', shelfFile(save.own)); if (this.m.view === 'files') this.files({ saved: `${some(n)} saved to minicar-tracks.txt.`, declined: 'Nothing was saved.', no: 'Files cannot be saved here. Copy all codes instead.' }[r], r === 'no'); },
       add: () => { const [k, , set] = BOX[v], at = this.sel + 1; this.edit([...t.pieces.slice(0, at), piece(k, set), ...t.pieces.slice(at)], at); }, sel: () => { this.sel = +v; this.tab = 'kit'; this.note = ''; this.paint(); this.draw(false); },
       opt: () => { const [i, x] = v.split(':').map(Number), l = t.pieces.map((p) => [...p]); if (l[this.sel][i + 1] === x) return; l[this.sel][i + 1] = x; this.edit(l, this.sel); }, take: () => { if (this.sel >= 0) this.edit(t.pieces.filter((_, i) => i !== this.sel), Math.max(this.sel - 1, t.pieces.length > 1 ? 0 : -1), 'pop'); },
       undo: () => this.step(this.past, this.next), redo: () => this.step(this.next, this.past), btab: () => { this.tab = v; this.sure = false; this.draw(false); this.m.root.querySelector('.scroll').scrollTop = 0; },
       fix: () => { el.disabled = true; el.textContent = 'Fixing'; setTimeout(() => { const r = repair(t.pieces, { seed: (Math.random() * 1e9) | 0, ms: 1800 }); if (this.m.view !== 'build') return; if (r) this.edit(r.pieces, this.sel, 'trickDone'); else { this.note = 'No luck. Take a red piece out.'; app.audio.play('deny'); this.draw(false); } }, 60); },
       world: () => { t.theme = v; this.store(); this.lay(); this.draw(false); }, laps: () => { t.laps = +v; this.store(); this.draw(false); }, rename: () => { t.name = randomName(); this.store(); this.draw(false); },
-      copy: async () => { const f = this.m.root.querySelector('.code'); f.select(); let ok = false; try { await navigator.clipboard.writeText(f.value); ok = true; } catch { try { ok = document.execCommand('copy'); } catch { /* left selected, so it can be copied by hand */ } } if (el.isConnected) el.textContent = ok ? 'Copied' : 'Press copy'; },
+      copy: async () => { const f = this.m.root.querySelector('.code'), ok = await copyText(f.value, f); if (el.isConnected) el.textContent = ok ? 'Copied' : 'Press copy'; },
       twin: () => { if (this.full()) return; this.open(null, { ...t, name: cleanName(`${t.name.slice(0, NAME_MAX - 2)} 2`) }); }, bin: () => { if (!this.sure) { this.sure = true; return this.draw(false); } save.dropOwn(this.id); this.id = null; this.leave(); this.shelf(); app.audio.play('pop'); },
       ownrace: () => { this.store(); app.race(this.id, v); },
     };
