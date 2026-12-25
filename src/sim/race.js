@@ -15,11 +15,12 @@ export const RUN_UP = 70;
  * Feed `inputs[slot]` for local/remote entrants, call step() at TICK. Holds no rendering state,
  * so a server or a peer can run exactly the same object. `live: false` keeps the room still.
  * `solo` is a time trial: one car, a run-up, and a clock that starts at the line.
+ * `twist` is a rule of the daily race: 'coins', 'boost' or 'wild' change the simulation, the others only the field or the light.
  */
 export class Race {
-  constructor({ trackId, entrants, seed = 1, laps, live = true, coins = true, solo = false }) {
+  constructor({ trackId, entrants, seed = 1, laps, live = true, coins = true, solo = false, twist = null }) {
     const { def, track } = getTrack(trackId);
-    this.def = def; this.track = track; this.laps = laps ?? def.laps; this.seed = seed; this.solo = solo; this.tick = solo ? Math.round((COUNTDOWN - 1.7) / TICK) : 0;
+    this.def = def; this.track = track; this.laps = laps ?? def.laps; this.seed = seed; this.solo = solo; this.twist = twist; this.tick = solo ? Math.round((COUNTDOWN - 1.7) / TICK) : 0;
     const rand = rng(seed ^ hash(trackId));
     this.entrants = entrants.map((e, i) => {
       const car = new Car(track, tune(e.look.chassis, e.levels));
@@ -34,8 +35,8 @@ export class Race {
     this.inputs = this.entrants.map(makeInput);
     this.events = [];
     // coins laid in short lines, seeded so every peer sees the same ones
-    this.coins = [];
-    if (coins) for (let s = 120; s < track.length - 80; s += 95 + rand() * 90) {
+    this.coins = []; const rush = twist === 'coins';
+    if (coins) for (let s = 120; s < track.length - 80; s += rush ? 42 + rand() * 18 : 95 + rand() * 90) {
       const d = (rand() - 0.5) * 9, curve = (rand() - 0.5) * 1.2;
       for (let q = 0; q < 5; q++) {
         const cs = s + q * 7;
@@ -43,7 +44,7 @@ export class Race {
         this.coins.push({ s: cs, d: d + curve * q, t: 0 });
       }
     }
-    this.live = live ? new Live(track, def.theme, def.id, { laps: this.laps }) : null;
+    this.live = live ? new Live(track, def.theme, def.id, { laps: this.laps, wild: twist === 'wild' }) : null;
   }
 
   get time() { return this.tick * TICK - COUNTDOWN; }
@@ -64,6 +65,7 @@ export class Race {
         const band = gap > 0 ? -Math.min(0.09, gap / 2600) : Math.min(0.05, -gap / 5200);
         car.power = e.skill * (1 + band) * Math.min(1, 0.8 + this.time * 0.05);
       }
+      if (this.twist === 'boost') car.boost = Math.min(1, car.boost + 0.3 * dt);
       if (e.finish !== null) { inp.throttle = 0.6; inp.boost = false; }
       e.progress += car.step(inp, dt);
       e.stats.top = Math.max(e.stats.top, car.speed);
