@@ -1,0 +1,26 @@
+{
+  "name": "minicar-mayhem",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "author": "remydevbio",
+  "license": "UNLICENSED",
+  "scripts": {
+    "dev": "vite",
+    "dev:phone": "vite --host --mode phone",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test tests/*.test.mjs",
+    "bake": "node tools/dev/bake-outlines.mjs"
+  },
+  "dependencies": {
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/bowlby-one": "^5.3.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-basic-ssl": "^2.3.0",
+    "playwright-core": "^1.66.1",
+    "vite": "^8.4.6"
+  }
+}

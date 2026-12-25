@@ -1,0 +1,40 @@
+# Architecture
+
+## Simulation
+
+`Race` (`src/sim/race.js`) takes `{ trackId, seed, laps, entrants }` and advances with `step()` at `TICK` (1/120 s). Each entrant is `local`, `ai` or `remote`; all are driven by the same input struct `{ steer, throttle, brake, drift, boost }` in `race.inputs[slot]`. The same seed and inputs give bit-identical results on the same engine (tested).
+
+Cars on the deck live in track coordinates (`s` along, `d` across, `psi` heading), so loops and wall rides need no collision meshes. In the air a car is a ballistic body matched against the ribbon until it lands.
+
+## Adding a track
+
+Append to `src/sim/tracks.js` using the builder pieces: `straight, right, left, loop, cork, jump, bumps, pad, width, slalom, drop, close`. `close()` solves the way back to the start line. Then:
+
+```sh
+node tools/dev/check-tracks.mjs   # reports decks that overlap
+node tools/dev/sim-all.mjs        # AI pace and crash spots
+npm run bake                      # outlines for the track menu
+npm test
+```
+
+Finding a layout that closes without collisions by hand is slow. Write a sketch in `tools/dev/layouts.txt` with `~` before the numbers that may bend and run `node tools/dev/find-layouts.mjs 40 <id>`; it also races each candidate and prints the best to `.cache/layouts.json`. Full-width decks need loops shifted by 20 or more.
+
+## Adding a car or part
+
+Cars and parts are functions in `tools/blender/cars.py`; running it writes one GLB per car, `parts.glb`, a light set for rivals (`cars_lite.glb`) and the mounting points in `src/data/carSpecs.json`. Then add a line with a price in `src/data/garage.js`. `tests/shop.test.mjs` fails if a model is missing. The full model of a car is only downloaded when that car is shown.
+
+## Multiplayer plan
+
+Already in place:
+
+- simulation free of rendering, runnable in Node as an authoritative host
+- seeded coins, scenery and AI, so a start message is enough to build the same race everywhere
+- `Race.snapshot()` / `applySnapshot()` (about 32 floats per car) and 5-byte input packets (`src/net/protocol.js`)
+- a `Transport` interface with a loopback implementation; `RaceView` accepts a transport and `remote` entrants
+
+Still to do:
+
+1. A WebSocket relay or WebRTC data-channel transport, with a room code lobby.
+2. In `RaceView.frame`: send local input every `INPUT_EVERY` ticks, apply remote input, and on host snapshots rewind and replay local input (the state is small enough to keep a one-second history).
+3. Smooth corrections for remote cars; the previous/current pose blend in `_sync` is the place.
+4. `Math.sin` and friends may differ in the last bit between browsers, so treat the host snapshot as the truth rather than relying on lockstep.

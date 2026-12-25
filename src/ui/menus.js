@@ -1,0 +1,110 @@
+import { save } from '../save.js';
+import { TRACKS } from '../sim/tracks.js';
+import OUTLINES from '../data/outlines.json';
+import { THEMES } from '../data/themes.js';
+import { CHASSIS, UPGRADES, UPGRADE_COST, PAINTS, SLOTS, partPrice, chassis, defaultCar } from '../data/garage.js';
+import { fmt, ord } from './hud.js';
+const LOCK = '<svg viewBox="0 0 40 44"><path d="M10 20v-7a10 10 0 0 1 20 0v7" fill="none" stroke="#fff4dc" stroke-width="6"/><rect x="3" y="18" width="34" height="25" rx="6" fill="#ffc914" stroke="#1b1430" stroke-width="3"/><circle cx="20" cy="29" r="3.6" fill="#1b1430"/><path d="M18.4 30h3.2l1 7h-5.200z" fill="#1b1430"/></svg>';
+
+/** All menu screens. `app` supplies actions; every control is a real button, so mouse, touch, keys and pads share one path. */
+export class Menus {
+  constructor(root, app) {
+    this.root = root; this.app = app; this.stack = []; this.tab = 'car';
+    root.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const [a, v] = [b.dataset.a, b.dataset.v]; if (!b.dataset.quiet) app.audio.play('ok'); this.act(a, v, b); });
+    root.addEventListener('input', (e) => { const k = e.target.dataset?.range; if (k) this.range(k, +e.target.value); });
+    root.addEventListener('focusin', () => this.app.audio.play('nav'));
+  }
+  html(h, view, focus = true) {
+    const old = document.activeElement?.dataset, key = old?.a ? `[data-a="${old.a}"]${old.v ? `[data-v="${CSS.escape(old.v)}"]` : ''}` : null, sc = this.root.querySelector('.scroll')?.scrollTop;
+    this.root.innerHTML = h; this.view = view; this.app.showroom.view = ['home', 'garage', 'tracks'].includes(view) ? view : this.app.showroom.view;
+    if (!focus && sc) this.root.querySelector('.scroll').scrollTop = sc;
+    const el = (!focus && key && this.root.querySelector(key)) || this.root.querySelector('[data-first]') || this.root.querySelector('button'); if (this.app.input.source !== 'touch') el?.focus({ preventScroll: !focus, focusVisible: this.app.input.source === 'pad' || undefined });
+  }
+  clear() { this.root.innerHTML = ''; this.view = null; }
+
+  home() {
+    this.html(`<section class="home"><h1 class="logo">Minicar<span>Mayhem</span></h1>
+      <button class="btn main" data-a="tracks" data-first>Race</button><button class="btn" data-a="garage">Garage</button><div class="row"><button class="btn" data-a="settings">Settings</button><button class="btn" data-a="controls">Controls</button></div></section>
+      <div class="corner"><span class="chip">${save.coins}</span><button class="btn" data-a="full">Full screen</button></div>`, 'home');
+  }
+  tracks() {
+    const open = save.unlocked;
+    const card = (t, i) => {
+      const lock = i >= open, th = THEMES[t.theme], o = OUTLINES[t.id], m = save.podiums[t.id];
+      return `<button class="tcard ${lock ? 'lock' : ''}" style="--c:${th.night ? '#2a1f55' : th.deck}" data-a="${lock ? 'locked' : 'race'}" data-v="${t.id}" ${lock ? 'data-quiet="1"' : ''} ${t.id === save.last ? 'data-first' : ''} aria-label="${t.name}${lock ? ', locked' : ''}">
+        ${lock ? `<span class="pad">${LOCK}</span>` : ''}<div class="map"><span class="disp no">${i + 1}</span>${m ? `<span class="medal m${m}">${m}</span>` : ''}<svg class="mm" viewBox="0 0 100 100"><path d="${o}" fill="none" stroke="#1b1430" stroke-width="6.500" stroke-linecap="round" stroke-linejoin="round"/><path d="${o}" fill="none" stroke="#fff4dc" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="txt"><h3>${t.name}</h3><p>${lock ? `Finish top 3 on ${i - open + 1 === 1 ? 'a new track' : `${i - open + 1} new tracks`} to open` : t.blurb}</p><div class="meta"><span class="pips" aria-label="Difficulty ${t.stars} of 5">${'●'.repeat(t.stars)}<i>${'●'.repeat(5 - t.stars)}</i></span><span>${save.best[t.id] ? 'Best ' + fmt(save.best[t.id]) : `${th.label}, ${t.laps} laps`}</span></div></div></button>`;
+    };
+    this.html(`<section class="tracks"><header class="head"><button class="btn" data-a="home">Back</button><h2>Pick a track</h2><span class="tag">${open} of ${TRACKS.length} open</span><button class="btn" data-a="garage">Garage</button><span class="chip">${save.coins}</span></header><div class="rail">${TRACKS.map(card).join('')}</div></section>`, 'tracks');
+    this.root.querySelector('[data-first]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+    const rail = this.root.querySelector('.rail'); rail.addEventListener('wheel', (e) => { rail.scrollLeft += e.deltaY + e.deltaX; }, { passive: true });
+  }
+  garage(focus = true) {
+    // `trial` is something shown on the car but not bought yet: { car } or { slot, id }
+    const T = this.trial, look = this.trialLook(), c = chassis(look.chassis), lv = save.lv();
+    const sws = (key, list, none) => `<div class="sws">${none ? `<button class="sw none ${look[key] ? '' : 'on'}" data-a="look" data-v="${key}:" aria-label="None"></button>` : ''}${list.map(([n, h]) => `<button class="sw ${look[key] === h ? 'on' : ''}" style="background:${h}" data-a="look" data-v="${key}:${h}" aria-label="${n}" title="${n}"></button>`).join('')}</div>`;
+    const opts = (key) => `<div class="opts">${SLOTS[key].map(([id, n, p]) => { const own = save.has(key, id), on = look[key] === id; return `<button class="opt ${on ? (own ? 'on' : 'try') : ''}" data-a="${own ? 'look' : 'try'}" data-v="${key}:${id}">${n}${own ? '' : `<em class="coin">${p}</em>`}</button>`; }).join('')}</div>`;
+    const sec = (l, h) => `<div><div class="lab">${l}</div>${h}</div>`, rng = (l, k, v, a, b, s) => sec(l, `<input type="range" min="${a}" max="${b}" step="${s}" value="${v}" data-range="${k}" aria-label="${l}">`);
+    const body = {
+      car: () => [...CHASSIS].sort((p, q) => save.owned.includes(q.id) - save.owned.includes(p.id) || p.price - q.price).map((q) => { const own = save.owned.includes(q.id), st = UPGRADES.map((u) => [u.info.split(' ')[0] === 'Top' ? 'Speed' : u.stat === 'accel' ? 'Pickup' : u.stat === 'grip' ? 'Grip' : 'Boost', Math.min(1, q.stats[u.stat] + (lv[u.id] ?? 0) * 0.11)]); return `<button class="crow ${q.id === c.id ? (own ? 'on' : 'try') : ''}" data-a="${own ? 'pick' : 'trycar'}" data-v="${q.id}"><span><h3>${q.name}</h3><small>${q.kind}</small></span>${own ? '' : `<span class="chip">${q.price}</span>`}<span class="bars">${st.map(([n, v]) => `<span style="--v:${v.toFixed(2)}">${n}</span>`).join('')}</span></button>`; }).join(''),
+      paint: () => sec('Body', sws('paint', PAINTS)) + sec('Finish', opts('finish')) + sec('Decal', opts('decal')) + sec('Second colour', sws('accent', PAINTS)) + sec('Race number', `<div class="num"><button class="opt" data-a="num" data-v="-1" aria-label="Lower">−</button><span class="disp">${look.number || 'Off'}</span><button class="opt" data-a="num" data-v="1" aria-label="Higher">+</button></div>`),
+      body: () => sec('Engine', opts('engine')) + sec('Spoiler', opts('spoiler')) + sec('Exhaust', opts('exhaust')) + sec('Front bumper', opts('front')) + sec('Topper', opts('topper')),
+      wheels: () => sec('Wheels', opts('wheels')) + sec('Rim colour', sws('rim', PAINTS)) + rng('Wheel size', 'size', look.size, 0, 1, 0.05) + rng('Ride height', 'ride', look.ride, 0, 1, 0.05) + sec('Underglow', sws('glow', PAINTS.filter(([n]) => !['Coal', 'Navy', 'Silver', 'Cream', 'Forest'].includes(n)), true)),
+      tune: () => UPGRADES.map((u) => { const n = lv[u.id] ?? 0, cost = UPGRADE_COST[n]; return `<button class="crow" data-a="up" data-v="${u.id}" ${n >= 3 ? 'disabled' : ''}><span><h3>${u.name}</h3><small>${u.info}</small></span>${n >= 3 ? '<span>Maxed</span>' : `<span class="chip">${cost}</span>`}<span class="lv">${[0, 1, 2].map((i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span></button>`; }).join('') + '<p style="margin:0">Upgrades fit every car you own. Coins come from pickups, clean drifts and good finishes.</p>',
+    }[this.tab]();
+    const price = T && (T.car ? chassis(T.car).price : partPrice(T.slot, T.id)), name = T && (T.car ? chassis(T.car).name : SLOTS[T.slot].find((p) => p[0] === T.id)[1]), gap = price - save.coins;
+    const bar = T ? `<div class="buy"><span><b>${name}</b>${gap > 0 ? `<small>${gap} coins short</small>` : '<small>Trying it on</small>'}</span><button class="btn" data-a="untry">Cancel</button><button class="btn go" data-a="buy" ${gap > 0 ? 'aria-disabled="true"' : ''}>Buy<span class="chip">${price}</span></button></div>` : '';
+    this.html(`<section class="garage"><div class="stage"><div style="display:flex;gap:12px;align-items:center"><button class="btn" data-a="${this.from === 'tracks' ? 'tracks' : 'home'}">Back</button><span class="chip">${save.coins}</span></div><div class="name disp">${c.name}</div></div>
+      <aside class="panel"><div class="tabs" role="tablist">${[['car', 'Cars'], ['paint', 'Paint'], ['body', 'Parts'], ['wheels', 'Wheels'], ['tune', 'Tuning']].map(([k, n]) => `<button role="tab" aria-selected="${k === this.tab}" data-a="tab" data-v="${k}" ${k === this.tab ? 'data-first' : ''}>${n}</button>`).join('')}</div><div class="scroll">${body}</div>${bar}</aside></section>`, 'garage', focus);
+  }
+  trialLook() { const T = this.trial; return !T ? save.look() : T.car ? { ...defaultCar(T.car), ...save.cars[T.car], chassis: T.car } : { ...save.look(), [T.slot]: T.id }; }
+  /** Puts the current look (or trial) on the turntable and redraws the panel. */
+  dress(sound = 'clunk') { const { app } = this; app.showroom.setCar(this.trialLook()); app.showroom.pop(); app.audio.play(sound); this.garage(false); }
+  untry() { if (this.trial) { this.trial = null; this.app.showroom.setCar(save.look()); } }
+  settings(from = 'home') {
+    const s = save.settings; this.back = from;
+    const opt = (k, list) => `<div class="opts">${list.map(([v, n]) => `<button class="opt ${String(s[k]) === String(v) ? 'on' : ''}" data-a="set" data-v="${k}:${v}">${n}</button>`).join('')}</div>`, yn = [['true', 'On'], ['false', 'Off']];
+    this.html(`<section class="modal"><div class="box"><h2>Settings</h2><div class="set"><span>Graphics</span>${opt('quality', [['auto', 'Auto'], ['low', 'Fast'], ['medium', 'Balanced'], ['high', 'Best']])}<span>Music</span><input type="range" min="0" max="1" step=".05" value="${s.music}" data-range="music" aria-label="Music"><span>Sound effects</span><input type="range" min="0" max="1" step=".05" value="${s.sfx}" data-range="sfx" aria-label="Sound effects"><span>Touch auto-throttle</span>${opt('autoGas', yn)}<span>Tilt to steer</span>${opt('tilt', yn)}</div><small>Running on ${this.app.engine.backend}</small><button class="btn main" data-a="back" data-first>Done</button></div></section>`, 'settings', false);
+  }
+  controls() {
+    this.back = 'home'; const r = (a, k, g, t) => `<tr><td>${a}</td><td>${k}</td><td>${g}</td><td>${t}</td></tr>`;
+    this.html(`<section class="modal"><div class="box"><h2>Controls</h2><div class="res" style="display:block"><table style="background:none"><tr class="me"><td></td><td>Keyboard</td><td>Gamepad</td><td>Touch</td></tr>${r('Steer', 'Arrows or WASD', 'Left stick', 'Left thumb')}${r('Throttle', 'Up or W', 'RT or A', 'Automatic')}${r('Brake', 'Down or S', 'LT', 'Brake')}${r('Drift, roll in the air', 'Space', 'X or RB', 'Drift')}${r('Boost', 'Shift', 'B or LB', 'Boost')}${r('Camera, reset car', 'C, R', 'Y, Select', '')}${r('Pause', 'Esc', 'Start', 'II')}</table></div><p style="margin:0">Drifts, air time, rolls and coins fill the boost bar. Clean drifts also pay coins.</p><button class="btn main" data-a="back" data-first>Done</button></div></section>`, 'controls');
+  }
+  pause() { this.html(`<section class="modal"><div class="box"><h2>Paused</h2><button class="btn main" data-a="resume" data-first>Resume</button><button class="btn" data-a="restart">Restart race</button><button class="btn" data-a="pset">Settings</button><button class="btn" data-a="quit">Leave race</button></div></section>`, 'pause'); }
+  results(race, me, out) {
+    const e = race.entrants[me], i = TRACKS.findIndex((t) => t.id === race.def.id), next = TRACKS[i + 1], can = next && i + 1 < save.unlocked;
+    const want = CHASSIS.filter((q) => !save.owned.includes(q.id)).sort((p, q) => p.price - q.price)[0], goal = !want ? '' : want.price <= save.coins ? `<br><b>You can buy the ${want.name} now.</b>` : `<br>${want.price - save.coins} more for the ${want.name}`;
+    const rows = race.order.map((q) => `<tr class="${q.slot === me ? 'me' : ''}"><td>${q.place}</td><td>${q.name}</td><td>${q.finish !== null ? fmt(q.finish) : 'racing'}</td></tr>`).join('');
+    this.html(`<section class="modal" style="background:none;place-items:end center;padding-bottom:max(16px,4vh)"><div class="box res"><div class="l"><div class="disp big">${e.place}<sup style="font-size:.4em">${ord(e.place)}</sup></div><div>Best lap ${fmt(e.best)}${out.record ? ', new record!' : ''}<br>${out.earned} coins: ${out.prize} prize${out.bonus ? `, ${out.bonus} first win` : ''}${e.coins ? `, ${e.coins} on track` : ''}${goal}</div>${out.opened ? `<div class="open"><b>New track open:</b> ${out.opened.name}</div>` : e.place > 3 ? '<div>Finish in the top 3 to open the next track.</div>' : ''}<div class="btns">${can && e.place <= 3 ? `<button class="btn" data-a="race" data-v="${next.id}" data-first style="background:var(--yellow)">Next track</button><button class="btn" data-a="restart">Race again</button>` : '<button class="btn" data-a="restart" data-first style="background:var(--yellow)">Race again</button>'}<button class="btn" data-a="quit">Tracks</button></div></div><table>${rows}</table></div></section>`, 'results');
+  }
+
+  act(a, v, el) {
+    const { app } = this, look = (p) => { this.trial = null; save.setLook(p); this.dress(); };
+    if (['home', 'tracks', 'tab', 'race'].includes(a)) this.untry();
+    const F = {
+      home: () => this.home(), tracks: () => this.tracks(), garage: () => { this.from = this.view; this.garage(); }, settings: () => this.settings('home'), pset: () => this.settings('pause'), controls: () => this.controls(), back: () => this[this.back](), full: () => app.fullscreen(true),
+      tab: () => { this.tab = v; this.garage(false); this.root.querySelector('.scroll').scrollTop = 0; }, race: () => app.race(v), locked: () => { app.audio.play('deny'); el.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], { duration: 90, iterations: 3 }); },
+      look: () => { const i = v.indexOf(':'); look({ [v.slice(0, i)]: v.slice(i + 1) }); }, num: () => look({ number: (save.look().number + +v + 100) % 100 }), pick: () => { save.current = v; look({}); },
+      try: () => { const [slot, id] = v.split(':'); this.trial = { slot, id }; this.dress(); }, trycar: () => { this.trial = { car: v }; this.dress(); }, untry: () => { this.untry(); this.garage(false); },
+      buy: () => { const T = this.trial; if (!(T.car ? save.buyCar(T.car) : save.buyPart(T.slot, T.id))) return this.poor(el); this.trial = null; if (T.slot) save.setLook({ [T.slot]: T.id }); this.dress('cash'); app.audio.play('trickDone'); },
+      up: () => { const l = save.lv(), n = l[v] ?? 0, cost = UPGRADE_COST[n]; if (!save.pay(cost)) return this.poor(el, cost); l[v] = n + 1; save.write(); app.audio.play('trickDone'); app.showroom.pop(); this.garage(false); },
+      set: () => { const [k, x] = v.split(':'); save.settings[k] = x === 'true' ? true : x === 'false' ? false : x; save.write(); if (k === 'quality') app.engine.setQuality(x); if (k === 'tilt' && x === 'true') app.input.enableTilt(); this.settings(this.back); },
+      resume: () => app.pause(false), restart: () => app.race(app.view.race.def.id), quit: () => app.quit(),
+    }; F[a]?.();
+  }
+  /** Not enough coins: shake, and show how many are missing for a moment. */
+  poor(el, cost) { this.app.audio.play('deny'); el.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], { duration: 90, iterations: 3 }); const c = cost && el.querySelector('.chip'); if (!c) return; c.textContent = `${cost - save.coins} short`; setTimeout(() => { if (c.isConnected) c.textContent = cost; }, 1200); }
+  range(k, v) { if (k === 'music' || k === 'sfx') { save.settings[k] = v; save.write(); this.app.audio.volumes(); } else { save.setLook({ [k]: v }); this.app.showroom.setCar(this.trialLook()); } }
+
+  /** Directional focus for keys and gamepads. Returns true when handled. */
+  nav(d) {
+    if (!this.view) return false; const cur = document.activeElement, all = [...this.root.querySelectorAll('button:not([disabled]),input')].filter((e) => e.offsetParent !== null);
+    if (d === 'ok') { if (cur?.tagName === 'BUTTON' && this.root.contains(cur)) { if (this.app.input.source === 'pad') cur.click(); return this.app.input.source === 'pad'; } all[0]?.focus(); return true; }
+    if (d === 'back') { const b = { tracks: 'home', garage: this.from === 'tracks' ? 'tracks' : 'home', settings: 'back', controls: 'back', pause: 'resume', results: 'quit' }[this.view]; if (b) { this.app.audio.play('nav'); this.act(b); } return !!b; }
+    if (!this.root.contains(cur) || cur === document.body) { (this.root.querySelector('[data-first]') ?? all[0])?.focus(); return true; }
+    if (cur.type === 'range' && (d === 'left' || d === 'right')) { cur.value = +cur.value + (d === 'right' ? 1 : -1) * +cur.step * 2; cur.dispatchEvent(new Event('input', { bubbles: true })); return true; }
+    const a = cur.getBoundingClientRect(), ax = (a.left + a.right) / 2, ay = (a.top + a.bottom) / 2, h = d === 'left' || d === 'right', sg = d === 'right' || d === 'down' ? 1 : -1; let best = null, bs = 1e9;
+    for (const e of all) { if (e === cur) continue; const r = e.getBoundingClientRect(), dx = (r.left + r.right) / 2 - ax, dy = (r.top + r.bottom) / 2 - ay, m = (h ? dx : dy) * sg, o = h ? Math.max(0, Math.abs(dy) - (r.height + a.height) / 2 + 4) : Math.max(0, Math.abs(dx) - (r.width + a.width) / 2 + 4); if (m < 4) continue; const s = m + o * 4; if (s < bs) { bs = s; best = e; } }
+    if (best) { best.focus({ focusVisible: true }); best.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); } return true;
+  }
+}

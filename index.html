@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#ff7a1a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Minicar Mayhem</title>
+<meta name="claude:search" content="A 3D toy car racing game. Drive customisable die-cast cars in third person around plastic tracks with loops, corkscrews, banked corners and jumps against seven rivals. Colourful, with playroom, garden, kitchen, beach, arcade and moon worlds. Slot car, kart racer.">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="fade"></div>
+<div id="hud" hidden></div>
+<div id="touch" hidden></div>
+<main id="ui"></main>
+<div id="loading"><b>Minicar<br>Mayhem</b><i><s></s></i><p></p></div>
+<div id="rotate"><svg viewBox="0 0 64 64" width="72"><rect x="20" y="8" width="24" height="44" rx="4" fill="none" stroke="currentColor" stroke-width="4"/><path d="M50 40a22 22 0 0 1-18 18m0 0 7-1m-7 1 3-6" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg><b>Turn your phone sideways</b><button class="btn" onclick="document.body.classList.add('upright')">Play anyway</button></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+node_modules/
+dist/
+code_log/
+code_logs/
+*.log
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+.claude/
+.cache/
+*.blend1
+__pycache__/
