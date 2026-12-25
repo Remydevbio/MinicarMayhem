@@ -13,6 +13,7 @@ import { TRACKS } from './sim/tracks.js';
 import { makeRivals } from './sim/roster.js';
 import { save } from './save.js';
 import { daily, dayKey, dailyRivals, dailyCar } from './sim/daily.js';
+import { cupById, cupField } from './data/cups.js';
 import { Ghost } from './sim/ghost.js';
 import REFS from './data/medals.json' with { type: 'json' };
 
@@ -57,23 +58,25 @@ class App {
     const i = TRACKS.findIndex((t) => t.id === trackId), me = { id: 'me', name: 'You', kind: 'local', look: save.look(), levels: save.lv() };
     if (mode === 'trial') return { mode, trackId, seed: 1, laps: 3, solo: true, live: false, coins: false, entrants: [me], trial: { best: save.best[trackId] ?? null, ref: REFS[trackId], own: save.ghost(trackId) } };
     if (mode === 'daily') { const d = this.daily(), rivals = dailyRivals(d, save.unlocked); return { mode, day: d, trackId, seed: d.seed, twist: d.twist, dark: d.twist === 'dark', entrants: [...rivals.slice(0, 5), { ...me, ...dailyCar(d, save.look(), save.lv()) }, ...rivals.slice(5)] }; }
+    if (mode === 'cup') { const { id, round } = save.cup, f = cupField(cupById(id), round), r = f.rivals; return { mode, trackId, cup: { id, round, duel: f.duel }, seed: (Math.random() * 1e9) | 0, entrants: f.duel ? [...r, me] : [...r.slice(0, 5), me, ...r.slice(5)] }; }
     const rivals = makeRivals(TRACKS[i], i);
     return { mode, trackId, seed: (Math.random() * 1e9) | 0, entrants: [...rivals.slice(0, 5), me, ...rivals.slice(5)] };
   }
   async race(trackId, mode = 'race') {
-    if (this.busy) return; this.busy = true; if (mode !== 'daily') save.last = trackId; save.write(); document.activeElement?.blur?.(); this.load(0.04, mode === 'daily' ? `${this.daily().name}: ${this.daily().blurb}` : HINTS[(Math.random() * HINTS.length) | 0]); await wait(260); this.menus.clear(); this.audio.engine(null); this.view?.dispose();
+    if (this.busy) return; this.busy = true; if (!['daily', 'cup'].includes(mode)) save.last = trackId; save.write(); document.activeElement?.blur?.(); this.load(0.04, mode === 'daily' ? `${this.daily().name}: ${this.daily().blurb}` : HINTS[(Math.random() * HINTS.length) | 0]); await wait(260); this.menus.clear(); this.audio.engine(null); this.view?.dispose();
     const v = this.view = new RaceView(this.engine, this.audio, this.input, this.hud); v.auto = params.has('auto');
     try { await v.load(this.raceConfig(trackId, mode), (k) => this.load(k * 0.95)); } catch (e) { console.error(e); this.busy = false; this.view = null; this.showroom.show(); this.load(1); this.menus.tracks(); throw e; }
-    if (save.perfect < 3 && mode !== 'trial') v.startTip = `Press ${{ touch: 'Boost', pad: 'B' }[this.input.source] ?? 'Shift'} on GO for a perfect start`; v.onperfect = () => { save.perfect++; save.write(); };
+    if (save.perfect < 3 && mode !== 'trial') v.startTip = `Press ${{ touch: 'Boost', pad: 'B' }[this.input.source] ?? 'Shift'} on GO for a perfect start`; if (v.cfg.cup?.duel) v.startTip = `You against ${cupById(v.cfg.cup.id).boss.name}`; v.onperfect = () => { save.perfect++; save.write(); };
     v.onfinish = (me) => this.finish(v, me); el('touch').hidden = !isTouch; this.last = performance.now(); this.busy = false; this.load(1);
   }
   async finish(v, me) {
     const day = v.cfg.day; if (v.rec.best && !day) save.keepGhost(v.race.def.id, new Ghost({ ...v.rec.best, look: me.look }, v.race.track.length).toJSON());
     if (v.cfg.mode === 'trial') { const out = save.trial(v.race.def, me.best); el('touch').hidden = true; if (out.record) for (let i = 0; i < 3; i++) setTimeout(() => this.view === v && v.confetti(), i * 260); this.audio.play(out.record ? 'win' : 'lap'); await wait(1300); if (this.view !== v) return; el('hud').hidden = true; return this.menus.trialResults(v.race, me, out); }
-    const out = day ? save.dailyResult(day, me.place, me.coins) : save.result(v.race.def, me.place, me.best, me.coins); el('touch').hidden = true; this.hud.say(me.place === 1 ? 'You win!' : 'Finish!', 'hot'); this.audio.play(me.place <= 3 ? 'win' : 'lose'); if (me.place <= 3) for (let i = 0; i < 4; i++) setTimeout(() => this.view === v && v.confetti(), i * 260); if (out.opened) this.audio.play('unlock');
-    await wait(1900); if (this.view !== v) return; el('hud').hidden = true; this.menus.results(v.race, v.me, out);
+    const cup = v.cfg.cup && cupById(v.cfg.cup.id), names = v.race.order.map((q) => q.name);
+    const out = cup ? save.cupResult(cup, v.race.def, names, me.place, me.best, me.coins) : day ? save.dailyResult(day, me.place, me.coins) : save.result(v.race.def, me.place, me.best, me.coins); el('touch').hidden = true; this.hud.say(me.place === 1 ? 'You win!' : 'Finish!', 'hot'); this.audio.play(me.place <= 3 ? 'win' : 'lose'); if (me.place <= 3) for (let i = 0; i < 4; i++) setTimeout(() => this.view === v && v.confetti(), i * 260); if (out.opened) this.audio.play('unlock');
+    await wait(1900); if (this.view !== v) return; el('hud').hidden = true; if (cup) { v.cfg.cup.won = out.won; return this.menus.cupResults(v.race, me, out, cup, names); } this.menus.results(v.race, v.me, out);
     const iv = setInterval(() => { if (this.view !== v || this.menus.view !== 'results') return clearInterval(iv); const rows = this.menus.root.querySelectorAll('.res table tr'); v.race.order.forEach((q, i) => { const c = rows[i].children, t = q.finish !== null ? `${Math.floor(q.finish / 60)}:${(q.finish % 60).toFixed(2).padStart(5, '0')}` : 'racing'; rows[i].className = q.slot === v.me ? 'me' : ''; c[1].textContent = q.name; c[2].textContent = t; }); }, 400);
   }
-  async quit() { if (this.busy) return; this.busy = true; const back = this.view?.cfg.mode === 'daily' ? 'daily' : 'tracks'; el('fade').classList.add('on'); await wait(300); this.view?.dispose(); this.view = null; el('hud').hidden = true; el('touch').hidden = true; this.audio.song(6); this.showroom.setCar(save.look()); this.showroom.show(); this.busy = false; this.menus[back](); el('fade').classList.remove('on'); }
+  async quit() { if (this.busy) return; this.busy = true; const { mode, cup } = this.view?.cfg ?? {}, back = mode === 'cup' ? (cup.won ? 'won' : 'cup') : mode === 'daily' ? 'daily' : 'tracks'; el('fade').classList.add('on'); await wait(300); this.view?.dispose(); this.view = null; el('hud').hidden = true; el('touch').hidden = true; this.audio.song(6); this.showroom.setCar(save.look()); this.showroom.show(); this.busy = false; this.menus[back](cup?.id); el('fade').classList.remove('on'); }
 }
 new App().start();

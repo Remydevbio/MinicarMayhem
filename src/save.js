@@ -1,10 +1,11 @@
 import { TRACKS, unlockedCount } from './sim/tracks.js';
 import { defaultCar, fixLook, CHASSIS, UPGRADES, partPrice, chassis, prize, FIRST_WIN, MEDALS, medalFor } from './data/garage.js';
 import { dayNumber, dailyBonus } from './sim/daily.js';
+import { CUPS, POINTS, cupTable, newCup, scoreCup } from './data/cups.js';
 import REFS from './data/medals.json' with { type: 'json' };
 const KEY = 'minicar-mayhem-v1', GHOST = 'minicar-ghost-';
 const fresh = () => ({
-  coins: 0, podiums: {}, best: {}, owned: CHASSIS.filter((c) => !c.price).map((c) => c.id), parts: [], cars: {}, tuned: {}, current: 'bolt', last: TRACKS[0].id, perfect: 0, medalPaid: {}, daily: { key: null, place: null, won: null, streak: 0 },
+  coins: 0, podiums: {}, best: {}, owned: CHASSIS.filter((c) => !c.price && !c.prize).map((c) => c.id), parts: [], cars: {}, tuned: {}, current: 'bolt', last: TRACKS[0].id, perfect: 0, medalPaid: {}, daily: { key: null, place: null, won: null, streak: 0 }, cup: null, cups: {},
   settings: { quality: 'auto', music: 0.5, sfx: 0.8, tilt: false, autoGas: matchMedia('(pointer: coarse)').matches, shake: true },
 });
 export class Save {
@@ -24,7 +25,9 @@ export class Save {
   /** Spends coins when there are enough. */
   pay(cost) { if (this.coins < cost) return false; this.coins -= cost; return true; }
   buyPart(slot, id) { if (this.has(slot, id) || !this.pay(partPrice(slot, id))) return false; this.parts.push(`${slot}:${id}`); this.write(); return true; }
-  buyCar(id) { const c = chassis(id); if (this.owned.includes(id) || !this.pay(c.price)) return false; this.owned.push(id); for (const g of c.gift ?? []) if (!this.parts.includes(g)) this.parts.push(g); this.current = id; this.write(); return true; }
+  _own(id) { this.owned.push(id); for (const g of chassis(id).gift ?? []) if (!this.parts.includes(g)) this.parts.push(g); }
+  /** Boss cars have no price: they can only be won. */
+  buyCar(id) { const c = chassis(id); if (c.prize || this.owned.includes(id) || !this.pay(c.price)) return false; this._own(id); this.current = id; this.write(); return true; }
   get unlocked() { return unlockedCount(this.podiums); }
   medal(trackId) { return medalFor(REFS[trackId], this.best[trackId]); }
   /** Stores a best lap and pays for medals reached for the first time. */
@@ -45,6 +48,19 @@ export class Save {
     const t = this.daily, first = place <= 3 && t.won !== d.key; if (t.key !== d.key) { t.key = d.key; t.place = null; }
     t.place = Math.min(place, t.place ?? 9); if (first) { t.streak = this.streak(d.key) + 1; t.won = d.key; }
     const pay = prize(place, d.track.stars), bonus = first ? dailyBonus(t.streak) : 0; this.coins += pay + bonus + coins; this.write(); return { prize: pay, bonus, earned: pay + bonus + coins, streak: this.streak(d.key), opened: null, record: false };
+  }
+  /** `cup` is the one being driven: { id, round, points, places, over? }. `cups` remembers what was won. */
+  startCup(id) { this.cup = { ...newCup(id), places: [] }; this.write(); }
+  /** Banks one race of the cup. `order` lists the names, best first. The duel comes after the last race and may be driven again until it is won. */
+  cupResult(cup, track, order, place, best, coins) {
+    const lap = this.lap(track.id, best), pay = prize(place, track.stars), was = this.cups[cup.id] ?? {}, out = { ...lap, prize: pay, bonus: 0, car: null }; let state = this.cup;
+    if (state.round >= cup.tracks.length) {
+      if (out.won = place === 1) { if (!this.owned.includes(cup.boss.car)) { this._own(cup.boss.car); out.car = cup.boss.car; } else out.bonus = 100; out.opened = was.boss ? null : CUPS[CUPS.indexOf(cup) + 1] ?? null; this.cups[cup.id] = { ...was, boss: true }; this.cup = null; }
+    } else {
+      state = this.cup = { ...scoreCup(state, order), places: [...state.places, place] }; out.points = POINTS[place - 1] ?? 0; out.standing = cupTable(state).findIndex((q) => q.me) + 1;
+      if (state.round === cup.tracks.length) { if (out.standing <= 3) { out.bonus = Math.round(cup.coins[out.standing - 1] * (was.paid ? 0.4 : 1)); this.cups[cup.id] = { ...was, paid: true }; } else state.over = true; }
+    }
+    out.earned = pay + coins + out.bonus + lap.medalCoins; this.coins += pay + coins + out.bonus; this.write(); return out;
   }
   /** Banks a result: prize for the place, first win on a track, plus coins and drift money from the race. */
   result(track, place, best, coins) {

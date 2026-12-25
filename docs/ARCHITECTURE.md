@@ -19,6 +19,10 @@ npm test
 
 Finding a layout that closes without collisions by hand is slow. Write a sketch in `tools/dev/layouts.txt` with `~` before the numbers that may bend and run `node tools/dev/find-layouts.mjs 40 <id>`; it also races each candidate and prints the best to `.cache/layouts.json`. Full-width decks need loops shifted by 20 or more.
 
+## Cups and bosses
+
+`src/data/cups.js` lists the cups, the field of each race and the points; it knows nothing about screens or storage. `PACE` sets how fast each boss drives, and a test checks that every boss can be beaten by a good driver and not by a slow one. The running cup is `save.cup`, what was won is `save.cups`, and `save.cupResult` banks a race. A chassis with `prize: '<cup id>'` in `src/data/garage.js` is never for sale and never driven by ordinary rivals.
+
 ## Daily race
 
 `src/sim/daily.js` turns a calendar day (`2027-01-31`) into track, twist and field, without a server. Twists that change the rules are the `twist` option of `Race`; `dark` is only a look (`dim` and `_headlights` in `src/game/raceView.js`). `?day=2027-01-31` in the address shows another day.
