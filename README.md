@@ -9,7 +9,9 @@ npm install
 npm run dev          # http://localhost:5173
 npm run dev:phone    # HTTPS on the local network, open the printed address on a phone
 npm run build        # static site in dist/, host it anywhere
-npm test             # simulation, track and shop tests
+npm test             # simulation, track, shop and golden tests, about 5 seconds
+npm run test:ui      # plays the built game in a real browser, about 40 seconds
+npm run check        # both; run it before every commit
 npm run bake         # redraw the menu outlines after changing a track
 ```
 
@@ -35,6 +37,14 @@ Drifting, air time, rolls, slipstreaming and coins fill the boost bar.
 Thirty tracks in nine worlds, three open at the start. Each new track you finish in the top 3 opens the next one.
 
 Coins come from pickups, clean drifts (longer and more sideways pays more, hitting the rail forfeits it), prize money and a bonus for the first win on a track. They buy 11 of the 14 cars, exposed engines, spoilers, exhausts, bumpers, wheels, toppers, finishes, decals and four upgrades. Parts and upgrades fit every car. Anything can be tried on before buying. Prices and payouts are in `src/data/garage.js`. Progress is stored in the browser.
+
+## Tests
+
+- `tests/golden.json` holds facts that must not change by accident: lap times, track shapes, rivals, handling, prices, prizes. After a deliberate change run `npm run golden` and review the diff.
+- `tests/tracks-*.test.mjs` races every car on every track. `tests/shop.test.mjs` covers buying, prizes and old saves.
+- `tests/ui/` builds the game and plays it with real keys, touches and a mocked gamepad. It needs `CHROME=<path to Chrome or Chromium>` and is skipped without it.
+
+Each feature is developed on its own `feature/...` branch, brings its own tests, and is merged into `dev` once `npm run check` passes.
 
 ## Layout
 
