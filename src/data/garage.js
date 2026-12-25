@@ -58,6 +58,9 @@ export function fixLook(look) {
 /** Coins. One pickup is worth COIN; drifts pay by how long and how sideways they were; the prize depends on place and track. */
 export const COIN = 2;
 export const DRIFTS = [[1.0, 6, 'Nice drift'], [2.2, 15, 'Great drift'], [3.8, 30, 'Epic drift']];
+/** Chained moves (drifts, rolls, near misses, a perfect start) pay together once the chain ends, and nothing if it breaks. */
+export const COMBO_TIME = 3;
+export const comboPay = (n) => (n < 2 ? 0 : [4, 8, 14, 22, 32][n - 2] ?? Math.min(60, 32 + 6 * (n - 6)));
 const PRIZE = [320, 230, 170, 110, 80, 60, 50, 40];
 export const prize = (place, stars = 1) => Math.round(((PRIZE[place - 1] ?? 40) * (1 + 0.1 * (stars - 1))) / 5) * 5;
 export const FIRST_WIN = 100; // once per track

@@ -14,7 +14,7 @@ import { makeRivals } from './sim/roster.js';
 import { save } from './save.js';
 
 const el = (id) => document.getElementById(id), params = new URLSearchParams(location.search), wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const HINTS = ['Drift through a bank to fill the boost bar.', 'Long, clean drifts pay coins. Hit the rail and you lose them.', 'The first win on every track pays a bonus.', 'Tap drift in the air for a barrel roll.', 'Tuck in behind a rival to slipstream past.', 'Blue pads fire you forward. Aim for them.', 'Save boost for the straights after a loop.', 'Off the track? You restart before the jump, so keep going.'];
+const HINTS = ['Drift through a bank to fill the boost bar.', 'Long, clean drifts pay coins. Hit the rail and you lose them.', 'The first win on every track pays a bonus.', 'Tap drift in the air for a barrel roll.', 'Tuck in behind a rival to slipstream past.', 'Blue pads fire you forward. Aim for them.', 'Press boost exactly on GO for a perfect start.', 'Chain drifts, rolls and near misses. The longer the chain, the more it pays.', 'Finish your roll before you land, or the chain breaks.', 'Save boost for the straights after a loop.', 'Off the track? You restart before the jump, so keep going.'];
 
 class App {
   async start() {
@@ -56,6 +56,7 @@ class App {
     if (this.busy) return; this.busy = true; save.last = trackId; save.write(); document.activeElement?.blur?.(); this.load(0.04, HINTS[(Math.random() * HINTS.length) | 0]); await wait(260); this.menus.clear(); this.audio.engine(null); this.view?.dispose();
     const v = this.view = new RaceView(this.engine, this.audio, this.input, this.hud); v.auto = params.has('auto');
     try { await v.load(this.raceConfig(trackId), (k) => this.load(k * 0.95)); } catch (e) { console.error(e); this.busy = false; this.view = null; this.showroom.show(); this.load(1); this.menus.tracks(); throw e; }
+    if (save.perfect < 3) v.startTip = `Press ${{ touch: 'Boost', pad: 'B' }[this.input.source] ?? 'Shift'} on GO for a perfect start`; v.onperfect = () => { save.perfect++; save.write(); };
     v.onfinish = (me) => this.finish(v, me); el('touch').hidden = !isTouch; this.last = performance.now(); this.busy = false; this.load(1);
   }
   async finish(v, me) {

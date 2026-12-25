@@ -16,15 +16,15 @@ export const hasCar = (id) => !!nodes[id];
 export async function loadCars(ids = []) { const l = lite ?? {}; await Promise.all([index('parts', nodes), index('cars_lite', l), ...ids.map((id) => index('car_' + id, nodes))]); lite = l; }
 
 /** Geometry of a named asset with per-vertex surface data, so a whole car is one draw call. */
-function collect(name, matrix, out, low) {
+function collect(name, matrix, out, low, slot = 0) {
   const root = low ? lite[name] : nodes[name] ?? lite[name]; if (!root) throw new Error('missing car part ' + name);
   root.traverse((o) => {
     if (!o.isMesh) return;
     const g = new THREE.BufferGeometry(), src = o.geometry; g.setAttribute('position', src.attributes.position.clone()); g.setAttribute('normal', src.attributes.normal.clone()); g.setIndex(src.index.clone());
     const [c, ro, me, em, role] = SURF[o.material.name] ?? SURF.trim, n = g.attributes.position.count, col = new THREE.Color(c), a = new Float32Array(n * 4), b = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { a.set([ro, me, em, role], i * 4); b.set([col.r, col.g, col.b], i * 3); }
-    g.setAttribute('aSurf', new THREE.BufferAttribute(a, 4)); g.setAttribute('aCol', new THREE.BufferAttribute(b, 3));
-    if (matrix) g.applyMatrix4(matrix); out.push(g);
+    g.setAttribute('aSurf', new THREE.BufferAttribute(a, 4)); g.setAttribute('aCol', new THREE.BufferAttribute(b, 3)); g.setAttribute('aSlot', new THREE.BufferAttribute(new Float32Array(n * 4), 4));
+    if (matrix) g.applyMatrix4(matrix); g.userData.slot = slot; out.push(g);
   });
   return out;
 }
@@ -73,23 +73,37 @@ function material(look, specs, decals) {
   m.emissiveNode = attribute('aCol', 'vec3').mul(S.z).mul(mix(float(1), brake.mul(2.6).add(0.5), is(4)))
     .add(look.finish === 'neon' ? A.mul(smoothstep(0.45, 1, edge)).mul(onPaint).mul(2.4) : vec3(0));
   m.userData.brake = brake;
+  if (decals) { // a loose part shrinks into its mounting point: aSlot holds that point and the slot number
+    const gone = m.userData.gone = uniform(new THREE.Vector4()), Z = attribute('aSlot', 'vec4'), on = (k) => step(k - 0.5, Z.w).mul(step(Z.w, k + 0.5));
+    m.positionNode = mix(positionLocal, Z.xyz, gone.x.mul(on(1)).add(gone.y.mul(on(2))).add(gone.z.mul(on(3))).add(gone.w.mul(on(4))));
+  }
   return m;
 }
 const color3 = (h) => { const c = new THREE.Color(h); return vec3(c.r, c.g, c.b); };
+
+/** Parts that can come off in a knock, in the order of the `gone` uniform. */
+const LOOSE = ['spoiler', 'topper', 'front', 'exhaust'];
+const backOut = (x) => 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2;
 
 /** Builds a customised car. Local axes: +Z forward, +Y up, +X left. */
 export function buildCar(look, { shadowBlob = false, lite: low = false } = {}) {
   const sp = SPECS[look.chassis], specs = sp, per = (v, i) => (Array.isArray(v) ? v[i] : v);
   const T = (x, y, z, s = 1, sy = s, sz = sy) => new THREE.Matrix4().makeScale(s, sy, sz).setPosition(x, y, z), parts = [];
-  const put = (slot, m) => look[slot] && look[slot] !== 'none' && collect(`${slot}_${look[slot]}`, m, parts, low);
+  const put = (slot, m) => look[slot] && look[slot] !== 'none' && collect(`${slot}_${look[slot]}`, m, parts, low, LOOSE.indexOf(slot) + 1);
   collect(look.chassis, null, parts, low);
   put('spoiler', T(0, sp.spoiler[1], sp.spoiler[0], sp.spoiler[2] * 0.98, 1)); put('topper', T(0, sp.roof[1] - 0.03, sp.roof[0], look.topper === 'duck' ? 1 : 0.95));
   put('engine', T(0, sp.engine[1] - 0.06, sp.engine[0], 0.95)); put('front', T(0, sp.front[1], sp.front[0], look.chassis === 'quarter' ? 0.55 : look.chassis === 'rocket' ? 0.62 : 0.92, 1));
   if (look.exhaust === 'side') { // stretched between the wheels, one per side
     const [r, f] = sp.axles, z0 = r + per(sp.wr, 0) * 1.15, z1 = f - per(sp.wr, 1) * 1.15, y = sp.wr > 0.6 ? 0.86 : 0.27;
-    for (const sx of [-1, 1]) { const from = parts.length; collect('exhaust_side', T(sp.side - 0.02, y, (z0 + z1) / 2, 1, 1, (z1 - z0) * 1.02), parts, low); if (sx < 0) for (const g of parts.slice(from)) mirrorX(g); }
+    for (const sx of [-1, 1]) { const from = parts.length; collect('exhaust_side', T(sp.side - 0.02, y, (z0 + z1) / 2, 1, 1, (z1 - z0) * 1.02), parts, low, 4); if (sx < 0) for (const g of parts.slice(from)) mirrorX(g); }
   } else if (look.exhaust === 'stacks') put('exhaust', T(0, sp.spoiler[1], sp.roof[0] - Math.min(1.15, (sp.roof[0] - sp.spoiler[0]) * 0.8), sp.spoiler[2] * 1.05, 1));
   else put('exhaust', T(0, sp.tail[1], sp.tail[0], sp.side < 0.8 ? 0.7 : 1));
+  const loose = LOOSE.map((_, k) => { // remember where each one is bolted on
+    const list = parts.filter((g) => g.userData.slot === k + 1); if (!list.length) return null;
+    const box = new THREE.Box3(); for (const g of list) { g.computeBoundingBox(); box.union(g.boundingBox); } const at = box.getCenter(new THREE.Vector3()); at.y = box.min.y;
+    for (const g of list) { const a = g.attributes.aSlot; for (let i = 0; i < a.count; i++) a.setXYZW(i, at.x, at.y, at.z, k + 1); }
+    return { list, at, t: 0 };
+  });
   const mat = material(look, specs, true), wmat = material(look, specs, false), group = new THREE.Group(), body = new THREE.Group();
   const shell = new THREE.Mesh(mergeGeometries(parts), mat); shell.castShadow = shell.receiveShadow = true; body.add(shell); group.add(body);
   const k = 0.9 + look.size * 0.22, wr0 = per(sp.wr, 1), ride = (look.ride - 0.5) * 0.24 + wr0 * (k - 1);
@@ -97,7 +111,7 @@ export function buildCar(look, { shadowBlob = false, lite: low = false } = {}) {
   for (const [i, z] of sp.axles.entries()) for (const sx of [-1, 1]) {
     const wr = per(sp.wr, i) * k, steer = new THREE.Group(), spin = new THREE.Group(), w = new THREE.Mesh(wg, wmat);
     w.scale.set(per(sp.ww, i) * (0.94 + look.size * 0.16), wr, wr); if (sx < 0) w.rotation.y = Math.PI; w.castShadow = true;
-    spin.add(w); steer.add(spin); steer.position.set(sx * per(sp.track, i), wr, z); group.add(steer); wheels.push({ steer, spin, wr, front: i === 1 });
+    w.userData.full = w.scale.clone(); spin.add(w); steer.add(spin); steer.position.set(sx * per(sp.track, i), wr, z); group.add(steer); wheels.push({ steer, spin, w, wr, t: 0, front: i === 1 });
   }
   const zEnd = sp.tail[0] - 0.02, len = (sp.front[0] - sp.tail[0]) / 4.45, hot2 = look.exhaust === 'rocket' ? 0.42 : 0.3;
   // boost flame
@@ -116,6 +130,17 @@ export function buildCar(look, { shadowBlob = false, lite: low = false } = {}) {
   return {
     group, body, wheels, ride,
     land(v) { vb -= Math.min(7, v * 0.28); },
+    /** Knocks a part loose (a random one, or `all` with the wheels) and returns meshes to throw about, placed in the car's own space. */
+    pop(all = false, back = 3.2) {
+      const have = loose.map((l, k) => [l, k]).filter(([l]) => l && l.t <= 0), out = []; if (!all && have.length) have.splice(0, have.length, have[Math.floor(Math.random() * have.length)]);
+      for (const [l] of have) { l.t = back + Math.random() * 0.4; const g = mergeGeometries(l.list); g.translate(-l.at.x, -l.at.y, -l.at.z); g.attributes.aSlot.array.fill(0); const m = new THREE.Mesh(g, mat); m.position.copy(l.at).add(body.position); m.userData.own = true; out.push(m); }
+      if (all) for (const [i, q] of wheels.entries()) { q.t = back + 0.12 * i; const m = new THREE.Mesh(wg, wmat); m.scale.copy(q.w.userData.full); m.position.copy(q.steer.position); out.push(m); }
+      return out;
+    },
+    /** Parts still missing. */
+    get missing() { return loose.filter((l) => l?.t > 0).length + wheels.filter((w) => w.t > 0).length; },
+    /** Everything clicks back in within a moment. */
+    mend(soon = 0.5) { let n = 0; for (const l of [...loose, ...wheels]) if (l?.t > soon) l.t = soon + 0.09 * n++; },
     /** st: { speed, steer, slip, boosting, brake, air, trick, trickDir } */
     update(dt, st) {
       const acc = dt > 0 ? (st.speed - lastV) / dt : 0; lastV = st.speed;
@@ -127,6 +152,9 @@ export function buildCar(look, { shadowBlob = false, lite: low = false } = {}) {
       for (const w of wheels) { w.spin.rotation.x += (st.speed / w.wr) * dt * 0.6; if (w.front) w.steer.rotation.y = turn; }
       hot = ease(hot, st.boosting ? 1 : 0, 12); heat.value = hot; for (const f of flames) { f.visible = hot > 0.03; f.scale.set(1, 1, 0.6 + hot * 2.1); }
       mat.userData.brake.value = st.brake ? 1 : 0;
+      let snap = false; const grow = (o) => { if (!(o?.t > 0)) return 1; const was = o.t; o.t -= dt; if (was > 0.3 && o.t <= 0.3) snap = true; return o.t > 0.3 ? 0.0001 : backOut(Math.min(1, 1 - Math.max(0, o.t) / 0.3)); };
+      loose.forEach((l, k) => { if (l) mat.userData.gone.value.setComponent(k, 1 - grow(l)); }); for (const w of wheels) if (w.t > 0) w.w.scale.copy(w.w.userData.full).multiplyScalar(Math.max(0.0001, grow(w)));
+      return snap;
     },
     dispose() { shell.geometry.dispose(); wg.dispose(); mat.dispose(); wmat.dispose(); },
   };

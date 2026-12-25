@@ -2,7 +2,7 @@ import { TRACKS, unlockedCount } from './sim/tracks.js';
 import { defaultCar, fixLook, CHASSIS, UPGRADES, partPrice, chassis, prize, FIRST_WIN } from './data/garage.js';
 const KEY = 'minicar-mayhem-v1';
 const fresh = () => ({
-  coins: 0, podiums: {}, best: {}, owned: CHASSIS.filter((c) => !c.price).map((c) => c.id), parts: [], cars: {}, tuned: {}, current: 'bolt', last: TRACKS[0].id,
+  coins: 0, podiums: {}, best: {}, owned: CHASSIS.filter((c) => !c.price).map((c) => c.id), parts: [], cars: {}, tuned: {}, current: 'bolt', last: TRACKS[0].id, perfect: 0,
   settings: { quality: 'auto', music: 0.5, sfx: 0.8, tilt: false, autoGas: matchMedia('(pointer: coarse)').matches, shake: true },
 });
 export class Save {

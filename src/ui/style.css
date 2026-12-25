@@ -100,6 +100,11 @@ input[type=range]{width:100%;accent-color:var(--orange);touch-action:none;height
 .cnt{position:absolute;inset:0;display:grid;place-items:center;font-size:13em;color:var(--yellow);opacity:0;padding-bottom:.6em}.cnt.go{animation:cnt .9s}@keyframes cnt{0%{opacity:0;transform:scale(2)}18%,60%{opacity:1;transform:none}100%{opacity:0;transform:scale(.8)}}
 .cc{position:absolute;left:calc(var(--pad) + .5em);top:calc(var(--u)*8.2);font-size:1.4em;font-weight:700;display:flex;align-items:center;gap:.35em}.cc::before{content:'';width:.85em;height:.85em;border-radius:50%;background:var(--yellow);box-shadow:0 0 0 2px var(--ink)}
 
+.chain{position:absolute;left:calc(var(--pad) + .5em);top:calc(var(--u)*10.6);display:flex;align-items:baseline;gap:.4em;flex-wrap:wrap;max-width:36vw;opacity:0;transition:opacity .5s .5s}.chain.on{opacity:1;transition:none}.chain.hit{animation:pop .3s}
+.chain .n{font-size:2.6em;color:var(--yellow)}.chain .w{font-size:1.45em;font-weight:700}.chain i{flex:0 0 100%;height:.45em;border-radius:9px;background:var(--yellow);box-shadow:0 0 0 2px var(--ink);transform-origin:left}
+.chain.paid,.chain.lost{animation:fadeout 1.3s forwards}.chain.paid i,.chain.lost i{visibility:hidden}.chain.lost .n,.chain.lost .w{color:#ff7d6b}@keyframes fadeout{0%,65%{opacity:1}100%{opacity:0}}
+.tip{position:absolute;left:50%;bottom:34%;transform:translateX(-50%);background:var(--ink);color:var(--card);border-radius:.4em;padding:.25em .8em;font-size:1.35em;white-space:nowrap;opacity:0;transition:opacity .2s}.tip.on{opacity:1}
+
 #touch{position:fixed;inset:0;pointer-events:none;--t:clamp(62px,19vh,104px)}
 #touch>*{pointer-events:auto;touch-action:none}
 .steer{position:absolute;left:0;bottom:0;width:42%;height:72%;display:flex;align-items:flex-end;padding:0 0 max(16px,env(safe-area-inset-bottom)) var(--pad);gap:18px}
