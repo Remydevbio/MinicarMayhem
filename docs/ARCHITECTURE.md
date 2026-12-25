@@ -23,12 +23,19 @@ Finding a layout that closes without collisions by hand is slow. Write a sketch 
 
 A home-made track is data: `{ id, name, theme, laps, pieces }`, each piece a letter and a few option numbers.
 
-- `src/sim/kit.js` has the pieces (`PIECES`), and `assemble(pieces)` turns them into a normal `Track`. It lays the pieces with the same `TrackBuilder` as the built-in tracks, checks that no deck cuts into the space above another, and looks for a way back: turn, straight, turn, tried with several radii, detours and height profiles, including a bridge. It returns the problem and the pieces involved when something does not fit. `repair` and `surprise` search for pieces that do. To add a piece, add it to `PIECES`; its options appear in the builder by themselves. Never reorder pieces' options or `THEMES`: share codes store their positions.
+- `src/sim/kit.js` has the pieces (`PIECES`), and `assemble(pieces)` turns them into a normal `Track`. It lays the pieces with the same `TrackBuilder` as the built-in tracks, checks that no deck cuts into the space above another, and looks for a way back: turn, straight, turn, tried with several radii, detours and height profiles, including a bridge. It returns the problem and the pieces involved when something does not fit. `repair` and `surprise` search for pieces that do. To add a piece, add it to `PIECES`; its options appear in the builder by themselves. Never reorder pieces' options or `THEMES`, and never give an old piece another option: share codes store their positions. More choices at the end of an option and new pieces are fine; `tests/parts.test.mjs` holds a few old codes to the exact road they made. Tall tracks get a longer run home (`FAR`), and only when the usual ways fail, for the same reason.
 - `src/data/own.js` makes names safe and reads and writes share codes. Everything that comes from a code or from storage goes through `cleanOwn`.
 - `shelfFile` and `decodeAll` (same file) write and read a text with all tracks: plain share codes with a readable line above each, so any code in any text works. `save.addOwn` skips tracks that are there already. `src/ui/files.js` saves the file, by a normal download or, inside a claude.ai artifact, through its `downloads` capability.
 - `src/game/own.js` registers a track (`addTrack`) under its `own-<n>` id just before a race, so `Race`, ghosts and the room moments need no special case. A server for online races can do the same with a code.
 - `src/ui/builder.js` holds the screens, `src/render/trackModel.js` the toy on the table.
 - `save.keepOwn` drops lap times and ghost when the pieces change. `save.ownResult` pays by distance and never more than the easiest built-in track; medals on own tracks pay nothing.
+
+### Stunt parts
+
+- Shapes that leave the ground plane (`twist`, `ceiling`, `halfLoop`, `cliff`) share `TrackBuilder._space`: a bend in the vertical plane plus a turn around the road's own centre line. They are `F_STICKY`, so cars hold on at any speed.
+- `F_BUILT` marks road with a tunnel or a machine on it; gates and room moments stay away from it.
+- `src/sim/machines.js` moves the boxing gloves and checks the rings of fire. Everything follows from the race clock, so there is no state to store or send, and it also runs in time trials. `race.hazards` is what drivers avoid: room moments and machines together.
+- `src/render/trackParts.js` draws tunnels, rings and gloves, in races and on the builder's table.
 
 ## Cups and bosses
 

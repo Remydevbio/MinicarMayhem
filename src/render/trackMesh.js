@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { uv, color, float, vec2, vec3, mix, step, fract, abs, smoothstep, fwidth, attribute, time, sin, max, min, uniform, positionLocal, floor, mod, texture } from 'three/tsl';
-import { makeFrame, F_GAP, F_OPEN, F_STICKY, F_HAZARD } from '../sim/trackBuilder.js';
+import { makeFrame, F_GAP, F_OPEN, F_STICKY, F_HAZARD, F_BUILT } from '../sim/trackBuilder.js';
 
 const CHUNK = 64;
 const line = (x, c, w) => { const aa = fwidth(x).mul(0.9), d = abs(x.sub(c)); return smoothstep(aa.add(w), max(float(w).sub(aa), 0), d); };
@@ -126,7 +126,7 @@ function gates(track, theme, group) {
   const { n, pos } = track, f = makeFrame(), list = [];
   const clear = (s) => {
     const i = track.index(s), o = i * 3;
-    if (track.flags[i] & (F_GAP | F_STICKY | F_OPEN) || track.N[o + 1] < 0.6) return false;
+    if (track.flags[i] & (F_GAP | F_STICKY | F_OPEN | F_BUILT) || track.N[o + 1] < 0.6) return false;
     for (let j = 0; j < n; j += 2) { if (Math.abs(track.delta(j * track.ds, s)) < 40) continue; const q = j * 3; if (Math.hypot(pos[q] - pos[o], pos[q + 2] - pos[o + 2]) < 26 && Math.abs(pos[q + 1] - pos[o + 1] - 6) < 16) return false; }
     return true;
   };

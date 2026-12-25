@@ -6,7 +6,7 @@
  * derives the frame (T forward, N up, R right) and curvatures the physics needs.
  */
 const RAD = Math.PI / 180;
-export const F_GAP = 1, F_STICKY = 2, F_OPEN = 4, F_HAZARD = 8;
+export const F_GAP = 1, F_STICKY = 2, F_OPEN = 4, F_HAZARD = 8, F_BUILT = 16; // F_BUILT: a tunnel or a machine stands here, so no gates and no room moments
 const STEP = 0.5;
 const DESIGN_SPEED = 74, DESIGN_G = 34; // jumps follow the ballistic arc of a car at this speed
 export const START_STRAIGHT = 110;
@@ -14,6 +14,9 @@ export const START_STRAIGHT = 110;
 const smooth = (u) => u * u * u * (u * (u * 6 - 15) + 10);
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const trapezoid = (x, L, e) => smooth(clamp(Math.min(x, L - x) / e, 0, 1));
+
+/** Distance covered by something that eases up to speed 1 over `e` and back down at the end: the integral of trapezoid(). */
+const glide = (x, L, e) => { const P = (u) => e * u ** 4 * (u * u - 3 * u + 2.5); return x <= 0 ? 0 : x >= L ? L - e : x < e ? P(x / e) : x > L - e ? L - e - P((L - x) / e) : x - e / 2; };
 
 /** Displacement of an eased turn that starts at yaw 0: the same integration as turn(), without the points. */
 export function turnShift(a, r, bank = 45) {
@@ -110,7 +113,51 @@ export class TrackBuilder {
     return this;
   }
 
-  /** Full 360° barrel roll. dir +1 rolls right. */
+  /**
+   * Road that leaves the level but not its own vertical plane. `pitch(q)` bends it up (+) or down (-), `roll(q)` is the
+   * angle it has turned around its own centre line, `hump` lifts it so that the edges stay clear of what is below.
+   */
+  _space(L, pitch, roll, hump = 0) {
+    const n = Math.round(L / STEP), h = L / n, Fx = -Math.sin(this.yaw), Fz = Math.cos(this.yaw), Rx = -Math.cos(this.yaw), Rz = -Math.sin(this.yaw);
+    let th = 0, f = 0, y = 0;
+    for (let i = 0; i < n; i++) {
+      const q = i * h, ph = roll(q), c = Math.cos(ph), s = Math.sin(ph), a = -Math.sin(th) * c;
+      this._push(this.x + Fx * f, this.y + y + hump * trapezoid(q, L, 55), this.z + Fz * f, a * Fx + s * Rx, Math.cos(th) * c, a * Fz + s * Rz, F_STICKY);
+      const w = pitch(q + h / 2) * h, tm = th + w / 2; f += Math.cos(tm) * h; y += Math.sin(tm) * h; th += w;
+    }
+    this.x += Fx * f; this.z += Fz * f; this.y += y; return this;
+  }
+  _mark(type, from, more = {}) { this.features.push({ type, from, to: this.pts.length, ...more }); return this; }
+
+  /** Barrel roll in place: the road spins around its own centre line, `turns` times. dir +1 rolls right. */
+  twist(turns = 1, dir = 1) { const from = this.pts.length, e = 45, L = 72 * turns + e; return this._space(L, () => 0, (q) => (dir * 2 * Math.PI * turns * glide(q, L, e)) / (L - e), 8)._mark('twist', from); }
+  /** Rolls over, runs upside down for `hold` units and rolls on until it is upright again. */
+  ceiling(hold = 100, dir = 1) { const from = this.pts.length, e = 40, H = 36 + e; return this._space(2 * H + hold, () => 0, (q) => (dir * Math.PI * (glide(q, H, e) + glide(q - H - hold, H, e))) / (H - e), 9)._mark('ceiling', from); }
+  /** Half a loop and half a roll: ends on another level, going back the way it came. dir +1 rolls right. */
+  halfLoop(up = true, dir = 1, radius = 25) {
+    const from = this.pts.length, L = Math.PI * radius * 1.22, e = L * 0.22, k = Math.PI / (L - e), re = 38, R = 36 + re, half = (q) => (dir * Math.PI * glide(q, R, re)) / (R - re);
+    if (up) { this._space(L, (q) => k * trapezoid(q, L, e), () => 0); this.yaw += Math.PI; this._space(R, () => 0, (q) => Math.PI + half(q)); } else { this._space(R, () => 0, half); this._space(L, (q) => -k * trapezoid(q, L, e), () => Math.PI); this.yaw += Math.PI; }
+    return this._mark('halfloop', from);
+  }
+  /** Goes over the edge and nearly straight down, or the same way up. `height` below 0 is down. */
+  cliff(height = -50, radius = 18) {
+    const from = this.pts.length, a = 78 * RAD, L = a * radius * 1.22, e = L * 0.3, k = a / (L - e), sg = Math.sign(height), n = 400; let y = 0, th = 0;
+    for (let i = 0; i < n; i++) { const w = k * trapezoid(((i + 0.5) * L) / n, L, e) * (L / n); y += (Math.sin(th + w / 2) * L) / n; th += w; }
+    const mid = Math.max(0, (Math.abs(height) - 2 * y) / Math.sin(a)); return this._space(2 * L + mid, (q) => sg * k * (trapezoid(q, L, e) - trapezoid(q - L - mid, L, e)), () => 0)._mark('cliff', from);
+  }
+  /** Leans from side to side on a straight road. */
+  wobble(count = 3, dir = 1, len = 58) { const L = count * len, top = 34 * RAD, lean = (q) => dir * top * Math.sin((q / len) * Math.PI) * trapezoid(q, L, 24); return this._planar(L, null, (q) => this.hw * (Math.sin(top) * trapezoid(q, L, 40) - Math.abs(Math.sin(lean(q)))), lean); } // the middle stays level
+  /** Narrow and without rails. */
+  plank(L = 110, halfWidth = 5) { const hw = this.hw; this.hw = halfWidth; this.straight(L, { open: true }); this.hw = hw; return this; }
+  /** Puts a glass roof over whatever `lay` adds. */
+  tunnel(lay) { const from = this.pts.length; lay(this); for (let i = from; i < this.pts.length; i++) this.pts[i].flags |= F_BUILT; return this._mark('tunnel', from); }
+  /** Boxing gloves that punch in from the rails, taking turns. */
+  gloves(count = 3, dir = 1) {
+    const from = this.pts.length; this.straight(34); for (let k = 0; k < count; k++) { this._mark('glove', this.pts.length, { side: k % 2 ? -dir : dir, ph: (k * 0.37) % 1 }); this.straight(k < count - 1 ? 38 : 26); }
+    for (let i = from; i < this.pts.length; i++) this.pts[i].flags |= F_BUILT; return this;
+  }
+
+  /** Full 360° corkscrew around a line above the road. dir +1 rolls right. */
   cork(L = 190, radius = 11, dir = 1) {
     const n = Math.round(L / STEP), h = L / n;
     const Fx = -Math.sin(this.yaw), Fz = Math.cos(this.yaw), Rx = -Math.cos(this.yaw), Rz = -Math.sin(this.yaw);
@@ -126,7 +173,7 @@ export class TrackBuilder {
   }
 
   /** Ramp, gap, landing ramp. `dy` = height of the landing side relative to the take-off side. */
-  jump(gap = 60, { up = 9, ramp = 55, land = 95, dy = 0 } = {}) {
+  jump(gap = 60, { up = 9, ramp = 55, land = 95, dy = 0, ring = false } = {}) {
     const p = 2.1, slope = (up * p) / ramp;
     const k = DESIGN_G / (2 * DESIGN_SPEED ** 2 * Math.cos(Math.atan(slope)) ** 2);
     const gy = (q) => up + slope * q - k * q * q - 3 * smooth(q / gap);
@@ -140,7 +187,7 @@ export class TrackBuilder {
       (q) => (q >= ramp && q < ramp + gap ? F_GAP | F_OPEN : q < ramp && q > ramp - 34 ? F_HAZARD : 0));
     const idx = (d) => i0 + Math.round(d / STEP);
     this.gaps.push({ from: idx(ramp), to: idx(ramp + gap) });
-    this.features.push({ type: 'jump', from: idx(ramp), to: idx(ramp + gap) });
+    this.features.push({ type: 'jump', from: idx(ramp), to: idx(ramp + gap) }); if (ring) this.features.push({ type: 'ring', from: idx(ramp + gap * 0.5), to: idx(ramp + gap * 0.5) });
     return this;
   }
 

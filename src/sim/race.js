@@ -5,6 +5,7 @@ import { rng, hash } from './rng.js';
 import { tune, COIN, DRIFTS, COMBO_TIME, comboPay } from '../data/garage.js';
 import { F_GAP, F_STICKY } from './trackBuilder.js';
 import { Live } from './live.js';
+import { Machines } from './machines.js';
 
 export const TICK = 1 / 120;
 export const COUNTDOWN = 3.6;
@@ -44,15 +45,17 @@ export class Race {
         this.coins.push({ s: cs, d: d + curve * q, t: 0 });
       }
     }
-    this.live = live ? new Live(track, def.theme, def.id, { laps: this.laps, wild: twist === 'wild' }) : null;
+    this.live = live ? new Live(track, def.theme, def.id, { laps: this.laps, wild: twist === 'wild' }) : null; this.machines = new Machines(track);
   }
 
   get time() { return this.tick * TICK - COUNTDOWN; }
   get started() { return this.time >= 0; }
+  /** Everything on the road that a driver should avoid. */
+  get hazards() { const a = this.live?.items ?? [], b = this.machines.items; return b.length ? [...a, ...b] : a; }
   get humans() { return this.entrants.filter((e) => e.kind !== 'ai'); }
 
   step() {
-    const dt = TICK, live = this.started, room = this.live?.items, cars = this.entrants.map((e) => e.car);
+    const dt = TICK, live = this.started, room = this.hazards, cars = this.entrants.map((e) => e.car);
     this.tick++;
     const lead = Math.max(...this.humans.map((e) => e.progress), -1e9);
     for (const e of this.entrants) {
@@ -81,7 +84,7 @@ export class Race {
       if (e.finish === null) { this._drift(e); this._combo(e); }
       this._laps(e);
     }
-    if (live) { this._contacts(cars); this._draft(cars); this._coins(); this._passes(); this.live?.step(this, dt); }
+    if (live) { this._contacts(cars); this._draft(cars); this._coins(); this._passes(); this.live?.step(this, dt); this.machines.step(this); }
     this._places();
   }
 
