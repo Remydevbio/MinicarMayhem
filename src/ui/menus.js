@@ -1,9 +1,9 @@
 import { save } from '../save.js';
 import { TRACKS } from '../sim/tracks.js';
+import { Builder } from './builder.js';
 import OUTLINES from '../data/outlines.json';
 import { THEMES } from '../data/themes.js';
 import { CHASSIS, UPGRADES, UPGRADE_COST, PAINTS, SLOTS, MEDALS, medalTimes, partPrice, chassis, defaultCar } from '../data/garage.js';
-import REFS from '../data/medals.json' with { type: 'json' };
 import { fmt, ord } from './hud.js';
 import { dailyBonus } from '../sim/daily.js';
 import { CUPS, POINTS, cupById, cupField, cupOpen, cupTable } from '../data/cups.js';
@@ -12,14 +12,16 @@ const LOCK = '<svg viewBox="0 0 40 44"><path d="M10 20v-7a10 10 0 0 1 20 0v7" fi
 /** All menu screens. `app` supplies actions; every control is a real button, so mouse, touch, keys and pads share one path. */
 export class Menus {
   constructor(root, app) {
-    this.root = root; this.app = app; this.stack = []; this.tab = 'car'; this.mode = 'race';
+    this.root = root; this.app = app; this.stack = []; this.tab = 'car'; this.mode = 'race'; this.builder = new Builder(this);
     root.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const [a, v] = [b.dataset.a, b.dataset.v]; if (!b.dataset.quiet) app.audio.play('ok'); this.act(a, v, b); });
-    root.addEventListener('input', (e) => { const k = e.target.dataset?.range; if (k) this.range(k, +e.target.value); });
+    root.addEventListener('input', (e) => { const k = e.target.dataset?.range; if (k) this.range(k, +e.target.value); const f = e.target.dataset?.field; if (f) this.builder.field(f, e.target.value); });
+    root.addEventListener('keydown', (e) => { if (e.target.dataset?.field && e.key === 'Enter') { e.target.dataset.field === 'code' ? this.act('codego') : e.target.blur(); } });
+    addEventListener('keydown', (e) => { if (e.target.tagName !== 'INPUT') this.builder.key(e); });
     root.addEventListener('focusin', () => this.app.audio.play('nav'));
   }
   html(h, view, focus = true) {
     const old = document.activeElement?.dataset, key = old?.a ? `[data-a="${old.a}"]${old.v ? `[data-v="${CSS.escape(old.v)}"]` : ''}` : null, sc = this.root.querySelector('.scroll')?.scrollTop;
-    this.root.innerHTML = h; this.view = view; const { showroom } = this.app, stage = { cups: 'tracks', cup: 'garage', won: 'garage' }[view] ?? view; if (['home', 'garage', 'tracks'].includes(stage)) showroom.view = stage;
+    this.root.innerHTML = h; this.view = view; const { showroom } = this.app, stage = { mine: 'tracks', code: 'tracks', cups: 'tracks', cup: 'garage', won: 'garage' }[view] ?? view; if (['home', 'garage', 'tracks'].includes(stage)) showroom.view = stage;
     if (this.guest && !['cup', 'won'].includes(view)) { this.guest = false; showroom.setCar(save.look()); }
     if (!focus && sc) this.root.querySelector('.scroll').scrollTop = sc;
     const el = (!focus && key && this.root.querySelector(key)) || this.root.querySelector('[data-first]') || this.root.querySelector('button'); if (this.app.input.source !== 'touch') el?.focus({ preventScroll: !focus, focusVisible: this.app.input.source === 'pad' || undefined });
@@ -30,7 +32,7 @@ export class Menus {
 
   home() {
     this.html(`<section class="home"><h1 class="logo">Minicar<span>Mayhem</span></h1>
-      <button class="btn main" data-a="tracks" data-first>Race</button><div class="row"><button class="btn day" data-a="daily">Daily race${save.daily.won === this.app.daily().key ? '' : '<i class="new"></i>'}</button><button class="btn" data-a="cups">Cups</button></div><button class="btn" data-a="garage">Garage</button><div class="row"><button class="btn" data-a="settings">Settings</button><button class="btn" data-a="controls">Controls</button></div></section>
+      <button class="btn main" data-a="tracks" data-first>Race</button><div class="row"><button class="btn day" data-a="daily">Daily race${save.daily.won === this.app.daily().key ? '' : '<i class="new"></i>'}</button><button class="btn" data-a="cups">Cups</button></div><div class="row"><button class="btn" data-a="garage">Garage</button><button class="btn" data-a="mine">My tracks</button></div><div class="row"><button class="btn" data-a="settings">Settings</button><button class="btn" data-a="controls">Controls</button></div></section>
       <div class="corner"><span class="chip">${save.coins}</span><button class="btn" data-a="full">Full screen</button></div>`, 'home');
   }
   daily() {
@@ -70,7 +72,7 @@ export class Menus {
     this.html(`<section class="modal" style="background:none;place-items:end center;padding-bottom:max(16px,4vh)"><div class="box res"><div class="l"><div class="disp big">${duel ? (out.won ? 'Won!' : 'Lost') : `${e.place}<sup style="font-size:.4em">${ord(e.place)}</sup>`}</div><div>${text}<br>Best lap ${fmt(e.best)}${out.record ? ', new record!' : ''}<br>${extra}</div><div class="btns">${btns}</div></div>${rows ? `<table>${rows}</table>` : ''}</div></section>`, 'results');
   }
   /** The lap medal of a track, and the time that wins the next one. */
-  lapMedal(id) { const n = save.medal(id), next = MEDALS[n]; return { n, disc: n ? `<i class="lm" style="--m:${MEDALS[n - 1][3]}" title="${MEDALS[n - 1][0]} lap"></i>` : '', next: next ? `${next[0]} at ${fmt(medalTimes(REFS[id])[n])}` : 'All medals won' }; }
+  lapMedal(id) { const n = save.medal(id), next = MEDALS[n]; return { n, disc: n ? `<i class="lm" style="--m:${MEDALS[n - 1][3]}" title="${MEDALS[n - 1][0]} lap"></i>` : '', next: next ? `${next[0]} at ${fmt(medalTimes(save.ref(id))[n])}` : 'All medals won' }; }
   tracks() {
     const open = save.unlocked, trial = this.mode === 'trial';
     const card = (t, i) => {
@@ -118,18 +120,19 @@ export class Menus {
   pause() { this.html(`<section class="modal"><div class="box"><h2>Paused</h2><button class="btn main" data-a="resume" data-first>Resume</button><button class="btn" data-a="restart">Restart race</button><button class="btn" data-a="pset">Settings</button><button class="btn" data-a="quit">Leave race</button></div></section>`, 'pause'); }
   trialResults(race, e, out) {
     const id = race.def.id, lm = this.lapMedal(id), laps = e.laps.map((t, i) => `<tr class="${t === e.best ? 'me' : ''}"><td>Lap ${i + 1}</td><td>${fmt(t)}</td></tr>`).join('');
-    this.html(`<section class="modal" style="background:none;place-items:end center;padding-bottom:max(16px,4vh)"><div class="box res"><div class="l"><div class="disp big">${fmt(e.best)}</div><div>${out.record ? 'New best lap!' : `Your best is ${fmt(save.best[id])}`}${out.medal ? `<br><b>${out.medal} medal, ${out.medalCoins} coins</b>` : ''}<br>${lm.disc}${lm.next}</div><div class="btns"><button class="btn" data-a="restart" data-first style="background:var(--yellow)">Go again</button><button class="btn" data-a="quit">Tracks</button></div></div><table>${laps}</table></div></section>`, 'results');
+    this.html(`<section class="modal" style="background:none;place-items:end center;padding-bottom:max(16px,4vh)"><div class="box res"><div class="l"><div class="disp big">${fmt(e.best)}</div><div>${out.record ? 'New best lap!' : `Your best is ${fmt(save.best[id])}`}${out.medal ? `<br><b>${out.medal} medal${out.medalCoins ? `, ${out.medalCoins} coins` : '!'}</b>` : ''}<br>${lm.disc}${lm.next}</div><div class="btns"><button class="btn" data-a="restart" data-first style="background:var(--yellow)">Go again</button><button class="btn" data-a="quit">${race.def.own ? 'Builder' : 'Tracks'}</button></div></div><table>${laps}</table></div></section>`, 'results');
   }
   results(race, me, out) {
-    const e = race.entrants[me], i = TRACKS.findIndex((t) => t.id === race.def.id), next = TRACKS[i + 1], day = this.app.view.cfg.day, can = !day && next && i + 1 < save.unlocked;
+    const e = race.entrants[me], i = TRACKS.findIndex((t) => t.id === race.def.id), next = TRACKS[i + 1], day = this.app.view.cfg.day, own = race.def.own, can = !day && !own && next && i + 1 < save.unlocked;
     const want = CHASSIS.filter((q) => !q.prize && !save.owned.includes(q.id)).sort((p, q) => p.price - q.price)[0], goal = !want ? '' : want.price <= save.coins ? `<br><b>You can buy the ${want.name} now.</b>` : `<br>${want.price - save.coins} more for the ${want.name}`;
     const rows = race.order.map((q) => `<tr class="${q.slot === me ? 'me' : ''}"><td>${q.place}</td><td>${q.name}</td><td>${q.finish !== null ? fmt(q.finish) : 'racing'}</td></tr>`).join('');
-    this.html(`<section class="modal" style="background:none;place-items:end center;padding-bottom:max(16px,4vh)"><div class="box res"><div class="l"><div class="disp big">${e.place}<sup style="font-size:.4em">${ord(e.place)}</sup></div><div>Best lap ${fmt(e.best)}${out.record ? ', new record!' : ''}<br>${out.earned} coins: ${out.prize} prize${out.bonus ? `, ${out.bonus} ${day ? `for day ${out.streak} in a row` : 'first win'}` : ''}${e.coins ? `, ${e.coins} on track` : ''}${out.medal ? `, ${out.medalCoins} for a ${out.medal.toLowerCase()} lap` : ''}${e.stats.combo > 2 ? `<br>Longest chain ×${e.stats.combo}` : ''}${goal}</div>${out.opened ? `<div class="open"><b>New track open:</b> ${out.opened.name}</div>` : e.place > 3 ? `<div>Finish in the top 3 ${day ? 'for the daily bonus' : 'to open the next track'}.</div>` : ''}<div class="btns">${can && e.place <= 3 ? `<button class="btn" data-a="race" data-v="${next.id}" data-first style="background:var(--yellow)">Next track</button><button class="btn" data-a="restart">Race again</button>` : '<button class="btn" data-a="restart" data-first style="background:var(--yellow)">Race again</button>'}<button class="btn" data-a="quit">${day ? 'Done' : 'Tracks'}</button></div></div><table>${rows}</table></div></section>`, 'results');
+    this.html(`<section class="modal" style="background:none;place-items:end center;padding-bottom:max(16px,4vh)"><div class="box res"><div class="l"><div class="disp big">${e.place}<sup style="font-size:.4em">${ord(e.place)}</sup></div><div>Best lap ${fmt(e.best)}${out.record ? ', new record!' : ''}<br>${out.earned} coins: ${out.prize} prize${out.bonus ? `, ${out.bonus} ${day ? `for day ${out.streak} in a row` : 'first win'}` : ''}${e.coins ? `, ${e.coins} on track` : ''}${out.medal ? `, ${out.medalCoins} for a ${out.medal.toLowerCase()} lap` : ''}${e.stats.combo > 2 ? `<br>Longest chain ×${e.stats.combo}` : ''}${goal}</div>${out.opened ? `<div class="open"><b>New track open:</b> ${out.opened.name}</div>` : e.place > 3 && !own ? `<div>Finish in the top 3 ${day ? 'for the daily bonus' : 'to open the next track'}.</div>` : ''}<div class="btns">${can && e.place <= 3 ? `<button class="btn" data-a="race" data-v="${next.id}" data-first style="background:var(--yellow)">Next track</button><button class="btn" data-a="restart">Race again</button>` : '<button class="btn" data-a="restart" data-first style="background:var(--yellow)">Race again</button>'}<button class="btn" data-a="quit">${day ? 'Done' : own ? 'Builder' : 'Tracks'}</button></div></div><table>${rows}</table></div></section>`, 'results');
   }
 
   act(a, v, el) {
     const { app } = this, look = (p) => { this.trial = null; save.setLook(p); this.dress(); };
-    if (['home', 'tracks', 'tab', 'race', 'cups'].includes(a)) this.untry();
+    if (['home', 'tracks', 'tab', 'race', 'cups', 'mine'].includes(a)) this.untry();
+    if (this.builder.act(a, v, el)) return;
     const F = {
       home: () => this.home(), daily: () => this.daily(), cups: () => this.cups(), cup: () => this.cup(v), cupgo: () => { if (save.cup?.id !== this.cupId || save.cup.over) save.startCup(this.cupId); app.race(cupField(cupById(this.cupId), save.cup.round).trackId, 'cup'); }, drive: () => { save.current = v; save.write(); this.from = 'home'; this.tab = 'car'; this.garage(); }, today: () => app.race(app.daily().trackId, 'daily'), tracks: () => this.tracks(), garage: () => { this.from = this.view; this.garage(); }, settings: () => this.settings('home'), pset: () => this.settings('pause'), controls: () => this.controls(), back: () => this[this.back](), full: () => app.fullscreen(true),
       tab: () => { this.tab = v; this.garage(false); this.root.querySelector('.scroll').scrollTop = 0; }, race: () => app.race(v, this.mode), mode: () => { this.mode = v; this.tracks(); this.root.querySelector(`[data-a=mode][data-v=${v}]`).focus({ preventScroll: true }); }, locked: () => { app.audio.play('deny'); el.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], { duration: 90, iterations: 3 }); },
@@ -149,7 +152,7 @@ export class Menus {
   nav(d) {
     if (!this.view) return false; const cur = document.activeElement, all = [...this.root.querySelectorAll('button:not([disabled]),input')].filter((e) => e.offsetParent !== null);
     if (d === 'ok') { if (cur?.tagName === 'BUTTON' && this.root.contains(cur)) { if (this.app.input.source === 'pad') cur.click(); return this.app.input.source === 'pad'; } all[0]?.focus(); return true; }
-    if (d === 'back') { const b = { tracks: 'home', daily: 'home', cups: 'home', cup: 'cups', won: 'cups', garage: this.from === 'tracks' ? 'tracks' : 'home', settings: 'back', controls: 'back', pause: 'resume', results: 'quit' }[this.view]; if (b) { this.app.audio.play('nav'); this.act(b); } return !!b; }
+    if (d === 'back') { const b = { tracks: 'home', daily: 'home', mine: 'home', build: 'mine', code: 'mine', cups: 'home', cup: 'cups', won: 'cups', garage: this.from === 'tracks' ? 'tracks' : 'home', settings: 'back', controls: 'back', pause: 'resume', results: 'quit' }[this.view]; if (b) { this.app.audio.play('nav'); this.act(b); } return !!b; }
     if (!this.root.contains(cur) || cur === document.body) { (this.root.querySelector('[data-first]') ?? all[0])?.focus(); return true; }
     if (cur.type === 'range' && (d === 'left' || d === 'right')) { cur.value = +cur.value + (d === 'right' ? 1 : -1) * +cur.step * 2; cur.dispatchEvent(new Event('input', { bubbles: true })); return true; }
     const a = cur.getBoundingClientRect(), ax = (a.left + a.right) / 2, ay = (a.top + a.bottom) / 2, h = d === 'left' || d === 'right', sg = d === 'right' || d === 'down' ? 1 : -1; let best = null, bs = 1e9;

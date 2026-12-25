@@ -15,6 +15,15 @@ const smooth = (u) => u * u * u * (u * (u * 6 - 15) + 10);
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const trapezoid = (x, L, e) => smooth(clamp(Math.min(x, L - x) / e, 0, 1));
 
+/** Displacement of an eased turn that starts at yaw 0: the same integration as turn(), without the points. */
+export function turnShift(a, r, bank = 45) {
+  if (Math.abs(a) <= 1e-4) return [0, 0];
+  const e = Math.min(20 + bank * 0.75, Math.max(8, Math.abs(a) * r * 0.8)), L = Math.abs(a) * r + e, n = Math.max(2, Math.round(L / STEP)), h = L / n, k = Math.sign(a) / r;
+  let x = 0, z = 0, yaw = 0;
+  for (let i = 0; i < n; i++) { const q = i * h, ym = yaw + (k * trapezoid(q, L, e) * h) / 2; x -= Math.sin(ym) * h; z += Math.cos(ym) * h; yaw += k * trapezoid(q + h / 2, L, e) * h; }
+  return [x, z];
+}
+
 export class TrackBuilder {
   constructor({ height = 4, halfWidth = 8 } = {}) {
     this.x = 0; this.y = height; this.z = 0; this.yaw = 0;
@@ -140,13 +149,7 @@ export class TrackBuilder {
   /** Finds two eased turns and a straight that lead back to the start line, then adds them. */
   close(radius = 60, { bank = this.defaultBank, mode = null, radius2 = radius, bumps = 0 } = {}) {
     const tx = 0, tz = -START_STRAIGHT;
-    const sim = (a, r) => { // displacement of an eased turn starting at yaw 0: same integration as turn(), without the points
-      if (Math.abs(a) <= 1e-4) return [0, 0];
-      const e = Math.min(20 + bank * 0.75, Math.max(8, Math.abs(a) * r * 0.8)), L = Math.abs(a) * r + e, n = Math.max(2, Math.round(L / STEP)), h = L / n, k = Math.sign(a) / r;
-      let x = 0, z = 0, yaw = 0;
-      for (let i = 0; i < n; i++) { const q = i * h, ym = yaw + (k * trapezoid(q, L, e) * h) / 2; x -= Math.sin(ym) * h; z += Math.cos(ym) * h; yaw += k * trapezoid(q + h / 2, L, e) * h; }
-      return [x, z];
-    };
+    const sim = (a, r) => turnShift(a, r, bank);
     const rot = ([x, z], yaw) => [x * Math.cos(yaw) - z * Math.sin(yaw), x * Math.sin(yaw) + z * Math.cos(yaw)];
     let best = null;
     const TAU = Math.PI * 2, wrap = (a) => ((a % TAU) + TAU) % TAU;
@@ -253,6 +256,7 @@ export class Track {
     this.pads = b.pads.map((p) => ({ s: sOf(p.i), d: p.d, w: 3.2, len: 9 }));
     this.gaps = b.gaps.map((g) => ({ from: sOf(g.from), to: sOf(g.to) }));
     this.features = b.features.map((f) => ({ ...f, from: sOf(f.from), to: sOf(f.to) }));
+    this.marks = (b.marks ?? []).map(([f, t]) => [acc[f], acc[t]]);
     this.closeInfo = b.closeInfo;
   }
 
