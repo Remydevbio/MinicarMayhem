@@ -1,9 +1,10 @@
 import { TRACKS, unlockedCount } from './sim/tracks.js';
 import { defaultCar, fixLook, CHASSIS, UPGRADES, partPrice, chassis, prize, FIRST_WIN, MEDALS, medalFor } from './data/garage.js';
+import { dayNumber, dailyBonus } from './sim/daily.js';
 import REFS from './data/medals.json' with { type: 'json' };
 const KEY = 'minicar-mayhem-v1', GHOST = 'minicar-ghost-';
 const fresh = () => ({
-  coins: 0, podiums: {}, best: {}, owned: CHASSIS.filter((c) => !c.price).map((c) => c.id), parts: [], cars: {}, tuned: {}, current: 'bolt', last: TRACKS[0].id, perfect: 0, medalPaid: {},
+  coins: 0, podiums: {}, best: {}, owned: CHASSIS.filter((c) => !c.price).map((c) => c.id), parts: [], cars: {}, tuned: {}, current: 'bolt', last: TRACKS[0].id, perfect: 0, medalPaid: {}, daily: { key: null, place: null, won: null, streak: 0 },
   settings: { quality: 'auto', music: 0.5, sfx: 0.8, tilt: false, autoGas: matchMedia('(pointer: coarse)').matches, shake: true },
 });
 export class Save {
@@ -37,6 +38,14 @@ export class Save {
   keepGhost(trackId, g) { const old = this.ghost(trackId); if (!g || (old && old.time <= g.time)) return false; try { localStorage.setItem(GHOST + trackId, JSON.stringify(g)); return true; } catch { return false; } }
   /** Banks a time trial. */
   trial(track, best) { const out = this.lap(track.id, best); this.write(); return { ...out, earned: out.medalCoins }; }
+  /** Days in a row with a podium, as it stands on day `key`. A missed day starts again. */
+  streak(key) { const { won, streak } = this.daily; return won && dayNumber(key) - dayNumber(won) <= 1 ? streak : 0; }
+  /** Banks the race of the day. The first podium of the day pays the bonus; tracks and lap records are left alone. */
+  dailyResult(d, place, coins) {
+    const t = this.daily, first = place <= 3 && t.won !== d.key; if (t.key !== d.key) { t.key = d.key; t.place = null; }
+    t.place = Math.min(place, t.place ?? 9); if (first) { t.streak = this.streak(d.key) + 1; t.won = d.key; }
+    const pay = prize(place, d.track.stars), bonus = first ? dailyBonus(t.streak) : 0; this.coins += pay + bonus + coins; this.write(); return { prize: pay, bonus, earned: pay + bonus + coins, streak: this.streak(d.key), opened: null, record: false };
+  }
   /** Banks a result: prize for the place, first win on a track, plus coins and drift money from the race. */
   result(track, place, best, coins) {
     const { id: trackId, stars } = track, before = this.unlocked, lap = this.lap(trackId, best);

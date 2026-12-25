@@ -16,6 +16,8 @@ import { LocalTransport } from '../net/protocol.js';
 
 const v3 = () => new THREE.Vector3(), M = new THREE.Matrix4(), X = v3(), A = v3(), B = v3(), W = v3(), Q = new THREE.Quaternion(), FWD = new THREE.Vector3(0, 0, 1);
 
+/** The same room with the lights off: only lamps, glowing rails and a little moonlight. */
+const dim = (t) => ({ ...t, night: true, neon: Math.max(0.5, t.neon ?? 0), bg: t.bg * 0.035, env: t.env * 0.07, sun: { ...t.sun, color: '#8fa8ff', power: 0.42 }, fog: '#05060d', sky: t.sky && ['#0a1020', '#02030a'] });
 const HIT = { cat: 'Swatted!', slice: 'Toasted!', crab: 'Pinched!', snowball: 'Snowed in!', beachball: 'Boing!', tyre: 'Flattened!', fireball: 'Scorched!', meteor: 'Meteor hit!', invader: 'Invaded!' };
 
 /** Presents one Race: owns the scene, turns sim state into motion, effects and sound. */
@@ -25,7 +27,7 @@ export class RaceView {
   async load(cfg, onstep = () => {}) {
     this.cfg = cfg; this.race = new Race(cfg); this.me = Math.max(0, cfg.entrants.findIndex((e) => e.kind === 'local'));
     this.transport = cfg.transport ?? new LocalTransport();
-    const { race, engine } = this, theme = this.theme = THEMES[race.def.theme], scene = this.scene = new THREE.Scene();
+    const { race, engine } = this, theme = this.theme = cfg.dark ? dim(THEMES[race.def.theme]) : THEMES[race.def.theme], scene = this.scene = new THREE.Scene();
     onstep(0.1); await loadCars(race.entrants.filter((e) => e.kind === 'local' || engine.level === 'high').map((e) => e.look.chassis)); onstep(0.3);
     this.world = await buildWorld(scene, theme, engine); onstep(0.6);
     this.trackGroup = buildTrack(race.track, theme, race.laps); scene.add(this.trackGroup);
@@ -38,9 +40,14 @@ export class RaceView {
     this.sparks = new Particles(scene, engine.q.particles, true); this.dust = new Particles(scene, Math.round(engine.q.particles * 0.6), false); this.debris = new Debris(scene); this.lines = new SpeedLines(scene, engine.level === 'low' ? 36 : 80);
     this.cam = new ChaseCam(engine.aspect); engine.use(scene, this.cam.cam);
     engine.onquality = () => { this.world.sun.castShadow = engine.q.shadow > 0; };
-    this._sync(1, 0); this._intro(0); this.live = await new LiveView().load(this); this.rec = new Recorder(race, this.me); this.trial = cfg.trial ? new Trial(this, cfg.trial) : null;
+    this._sync(1, 0); this._intro(0); if (cfg.dark) this._headlights(); this.live = await new LiveView().load(this); this.rec = new Recorder(race, this.me); this.trial = cfg.trial ? new Trial(this, cfg.trial) : null;
     onstep(0.85); await engine.renderer.compileAsync(scene, this.cam.cam); onstep(1);
     this.hud.begin(race, this.me, theme); this.audio.song(theme.music); this.lastCount = 9; this.lastPlace = null;
+  }
+
+  /** Lights out: one wide beam from the player's car and a soft light on the car itself. */
+  _headlights() {
+    this.lamp = new THREE.SpotLight('#fff0cf', 300, 280, 0.6, 0.8, 0.95); this.halo = new THREE.PointLight('#a9c4ff', 60, 34, 1.4); this.scene.add(this.lamp, this.lamp.target, this.halo);
   }
 
   _pose(car, o) { o.p = [...car.p]; o.f = [...car.fwd]; o.u = [...car.up]; o.mode = car.mode; return o; }
@@ -89,6 +96,7 @@ export class RaceView {
     this.sparks.update(this.paused ? 0 : dt, this.cam.cam); this.dust.update(this.paused ? 0 : dt, this.cam.cam); this.debris.update(this.paused ? 0 : dt); this.coins.update(this.t);
     this.audio.mood(this.paused ? 0 : car.mode === CRASHED ? 0.1 : car.mode === AIR && car.airT > 0.3 ? 0.45 : 1);
     this.world.follow(c.p, c.f);
+    if (this.lamp) { this.lamp.position.copy(c.p).addScaledVector(c.u, 3.2).addScaledVector(c.f, -1); this.lamp.target.position.copy(c.p).addScaledVector(c.f, 46).addScaledVector(c.u, 0.5); this.halo.position.copy(c.p).addScaledVector(c.u, 7).addScaledVector(c.f, -5); }
     const sp = THREE.MathUtils.clamp((car.speed - 55) / 60, 0, 1), blur = me.finish === null && time > 0 ? sp * sp * 0.1 + (boosting ? 0.045 : 0) : 0; this.engine.uBlur.value += (blur - this.engine.uBlur.value) * Math.min(1, dt * 7); this.engine.uBloom.value = this.theme.night ? 0.55 : 0.22;
     this.audio.engine(this.paused || me.finish !== null ? null : { speed: car.speed, throttle: race.started ? race.inputs[this.me].throttle : race.inputs[this.me].throttle * 0.6, boosting, slide: Math.max(0, Math.abs(car.vy) - 4) + car.drifting * 4, air: car.mode === AIR });
     if (time < 0) { const n = Math.ceil(-time); if (n <= 3 && n !== this.lastCount) { this.lastCount = n; this.hud.count(n); this.audio.play('count'); if (n === 3) this.hud.tip(this.startTip ?? ''); } } else if (this.lastCount !== 0) { this.lastCount = 0; this.hud.count(0); this.audio.play('go'); this.hud.tip(''); this.cam.first = false; }

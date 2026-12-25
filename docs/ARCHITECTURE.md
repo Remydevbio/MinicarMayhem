@@ -19,6 +19,10 @@ npm test
 
 Finding a layout that closes without collisions by hand is slow. Write a sketch in `tools/dev/layouts.txt` with `~` before the numbers that may bend and run `node tools/dev/find-layouts.mjs 40 <id>`; it also races each candidate and prints the best to `.cache/layouts.json`. Full-width decks need loops shifted by 20 or more.
 
+## Daily race
+
+`src/sim/daily.js` turns a calendar day (`2027-01-31`) into track, twist and field, without a server. Twists that change the rules are the `twist` option of `Race`; `dark` is only a look (`dim` and `_headlights` in `src/game/raceView.js`). `?day=2027-01-31` in the address shows another day.
+
 ## Ghosts and medals
 
 `src/sim/ghost.js`: `Recorder` keeps the fastest lap of one entrant as positions (20 a second, about 10 kB of text), `Ghost` plays it back and tells the gap at any distance. Positions instead of inputs, because browsers may differ in the last bit of `Math.sin`. The best lap of every race and time trial is stored per track under `minicar-ghost-<track>`. Medal ghosts are the reference lap (`referenceLap`, a tidy computer lap in a stock Comet) stretched to the medal time. `src/data/medals.json` holds those lap times; a test fails when they are out of date.
