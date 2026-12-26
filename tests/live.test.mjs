@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TRACKS, getTrack } from '../src/sim/tracks.js';
+import { ALL_TRACKS, TRACKS, getTrack } from '../src/sim/tracks.js';
 import { Race, TICK } from '../src/sim/race.js';
 import { MOMENTS, SWIPE, findSpots } from '../src/sim/live.js';
 import { makeRivals } from '../src/sim/roster.js';
@@ -12,7 +12,7 @@ const byTheme = Object.keys(MOMENTS).map((theme) => TRACKS.find((d) => d.theme =
 
 test('every world has its own moment and every track a place for it', () => {
   assert.equal(new Set(Object.values(MOMENTS).map((m) => m.what)).size, 9);
-  for (const d of TRACKS) { const r = new Race({ trackId: d.id, entrants: [me()] }); assert.ok(r.live.spots.length >= 1, d.id); for (const q of r.live.spots) { const { track: t } = r; assert.ok(!(t.flag(q.s) & (F_GAP | F_STICKY)), d.id); for (const g of t.gaps) { const past = t.delta(q.s, g.to); assert.ok(past < 0 || past > 79, `${d.id}: ${past.toFixed(0)} units after a jump`); } } }
+  for (const d of ALL_TRACKS) { const r = new Race({ trackId: d.id, entrants: [me()] }); assert.ok(r.live.spots.length >= 1, d.id); for (const q of r.live.spots) { const { track: t } = r; assert.ok(!(t.flag(q.s) & (F_GAP | F_STICKY)), d.id); for (const g of t.gaps) { const past = t.delta(q.s, g.to); assert.ok(past < 0 || past > 79, `${d.id}: ${past.toFixed(0)} units after a jump`); } } }
 });
 test('spots are the same for everyone', () => { for (const d of byTheme) { const { track } = getTrack(d.id), k = MOMENTS[d.theme].kind; assert.deepEqual(findSpots(track, k, 5), findSpots(track, k, 5)); } });
 

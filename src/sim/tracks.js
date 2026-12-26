@@ -168,10 +168,59 @@ export const TRACKS = [
   },
 ];
 
+/**
+ * The stunt tracks, built around the parts that leave the ground: barrel rolls, cliffs, rings of fire. They open one after another,
+ * apart from the thirty circuits, so the circuits keep their order. `tier` is the circuit whose rivals and tuning they borrow.
+ */
+export const STUNTS = [
+  {
+    id: 'barrel-of-fun', name: 'Barrel of Fun', theme: 'playroom', laps: 3, ai: 0.88, stars: 2, tier: 1,
+    blurb: 'Your first barrel roll, then through the fire.',
+    build: (b) => b.straight(105).pad(0).straight(30).twist(1, 1).straight(48).right(195, 75, { rise: 20 }).pad(0).straight(28).jump(58, { up: 8, land: 95, ring: true }).left(85, 75, { rise: 16 }).straight(40).cliff(-34)
+      .pad(0).straight(60).twist(1, -1).straight(32).right(90, 70).close(80, { bumps: 2 }),
+  },
+  {
+    id: 'ring-leader', name: 'Ring Leader', theme: 'workshop', laps: 3, ai: 0.92, stars: 2, tier: 5,
+    blurb: 'Three rings of fire in a row. Mind the gloves.',
+    build: (b) => b.straight(45).pad(0).straight(28).jump(56, { up: 8, land: 75, ring: true }).pad(0).jump(64, { up: 9, land: 75, ring: true }).pad(0).jump(72, { up: 10, land: 100, ring: true })
+      .right(185, 65, { rise: 34, bank: 70 }).twist(2, 1).straight(32).cliff(-34).gloves(3, 1).tunnel((t) => t.pad(0).straight(70).pad(0).straight(60)).close(78),
+  },
+  {
+    id: 'cliffhanger', name: 'Cliffhanger', theme: 'winter', laps: 3, ai: 0.95, stars: 3, tier: 9,
+    blurb: 'Up two cliffs, then down in one go.',
+    build: (b) => b.straight(85).pad(0).straight(20).cliff(32).straight(48).left(165, 75).pad(0).straight(42).cliff(50).straight(30).pad(0).straight(28).jump(80, { up: 9, land: 110, ring: true }).left(180, 75).straight(42).cliff(-80)
+      .pad(0).straight(48).twist(1, -1).straight(38).close(80, { bumps: 1 }),
+  },
+  {
+    id: 'topsy-turvy', name: 'Topsy Turvy', theme: 'kitchen', laps: 3, ai: 0.97, stars: 4, tier: 14,
+    blurb: 'Upside down, back to front and off a cliff.',
+    build: (b) => b.straight(90).pad(0).straight(30).ceiling(100, 1).straight(30).right(225, 65, { rise: 22 }).straight(44).halfLoop(true, 1).straight(34).pad(0).straight(28).jump(70, { up: 9, land: 110, ring: true }).right(185, 70)
+      .straight(30).cliff(-70).pad(0).straight(40).twist(1, -1).straight(36).close(80),
+  },
+  {
+    id: 'knockout-alley', name: 'Knockout Alley', theme: 'arcade', laps: 3, ai: 0.99, stars: 4, tier: 19,
+    blurb: 'Duck the gloves, roll twice, duck again.',
+    build: (b) => b.straight(75).tunnel((t) => t.pad(0).straight(60).pad(0).straight(60)).gloves(3, 1).right(200, 65, { bank: 80, rise: 30 }).twist(2, -1).pad(0).straight(28).jump(80, { up: 10, land: 110, ring: true })
+      .left(120, 75, { bank: 80, rise: 16 }).straight(32).cliff(-42).gloves(3, -1).pad(0).cork(190, 12, 1).straight(18).close(74),
+  },
+  {
+    id: 'inferno-drop', name: 'Inferno Drop', theme: 'volcano', laps: 3, ai: 1.01, stars: 5, tier: 26,
+    blurb: 'Straight up, three rolls, two rings and a very long way down.',
+    build: (b) => b.straight(70).pad(0).straight(20).cliff(70).straight(40).right(205, 65, { bank: 75 }).twist(3, 1).pad(0).straight(28).jump(85, { up: 11, land: 130, ring: true }).left(210, 65, { bank: 112 }).straight(30).cliff(-70)
+      .pad(0).straight(30).loop(34, 24).pad(0).straight(28).jump(95, { up: 10, land: 115, ring: true }).right(155, 60).ceiling(80, -1).straight(28).close(78),
+  },
+];
+/** Every built-in track. */
+export const ALL_TRACKS = [...TRACKS, ...STUNTS];
+/** The list a track belongs to, or null for a home-made one. */
+export const groupOf = (id) => [TRACKS, STUNTS].find((l) => l.some((t) => t.id === id)) ?? null;
+/** Where a track stands on the way from beginner to champion, counted in circuits. */
+export const tierOf = (def) => def.tier ?? TRACKS.indexOf(def);
+
 const cache = new Map(), own = new Map();
 /** Makes a home-made track known to the game: `def` like the ones above, with the finished `track` in place of `build`. */
-export function addTrack(def, track) { if (TRACKS.some((t) => t.id === def.id)) throw new Error('Taken: ' + def.id); own.set(def.id, def); cache.set(def.id, track); }
-export const findTrack = (id) => TRACKS.find((t) => t.id === id) ?? own.get(id);
+export function addTrack(def, track) { if (groupOf(def.id)) throw new Error('Taken: ' + def.id); own.set(def.id, def); cache.set(def.id, track); }
+export const findTrack = (id) => TRACKS.find((t) => t.id === id) ?? STUNTS.find((t) => t.id === id) ?? own.get(id);
 export function getTrack(id) {
   const def = findTrack(id);
   if (!def) throw new Error('Unknown track ' + id);
@@ -183,6 +232,6 @@ export function getTrack(id) {
   return { def, track: cache.get(id) };
 }
 
-/** Three tracks are open from the start; every new track you finish top-3 on opens the next one. */
-export const FREE_TRACKS = 3;
-export const unlockedCount = (podiums) => Math.min(TRACKS.length, FREE_TRACKS + TRACKS.filter((t) => podiums[t.id]).length);
+/** Three circuits and one stunt track are open from the start; every new track you finish top-3 on opens the next one of its group. */
+export const FREE_TRACKS = 3, FREE_STUNTS = 1;
+export const unlockedCount = (podiums, list = TRACKS) => Math.min(list.length, (list === STUNTS ? FREE_STUNTS : FREE_TRACKS) + list.filter((t) => podiums[t.id]).length);

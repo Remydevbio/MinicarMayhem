@@ -9,7 +9,7 @@ import { Hud } from './ui/hud.js';
 import { Menus } from './ui/menus.js';
 import { Showroom } from './game/showroom.js';
 import { RaceView } from './game/raceView.js';
-import { TRACKS, findTrack } from './sim/tracks.js';
+import { findTrack, tierOf } from './sim/tracks.js';
 import { readyOwn } from './game/own.js';
 import { decode } from './data/own.js';
 import { makeRivals } from './sim/roster.js';
@@ -19,7 +19,7 @@ import { cupById, cupField } from './data/cups.js';
 import { Ghost } from './sim/ghost.js';
 
 const el = (id) => document.getElementById(id), params = new URLSearchParams(location.search), wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const HINTS = ['Drift through a bank to fill the boost bar.', 'Long, clean drifts pay coins. Hit the rail and you lose them.', 'The first win on every track pays a bonus.', 'Tap drift in the air for a barrel roll.', 'Tuck in behind a rival to slipstream past.', 'Blue pads fire you forward. Aim for them.', 'Press boost exactly on GO for a perfect start.', 'Chain drifts, rolls and near misses. The longer the chain, the more it pays.', 'Finish your roll before you land, or the chain breaks.', 'Save boost for the straights after a loop.', 'Off the track? You restart before the jump, so keep going.'];
+const HINTS = ['Drift through a bank to fill the boost bar.', 'Long, clean drifts pay coins. Hit the rail and you lose them.', 'The first win on every track pays a bonus.', 'Tap drift in the air for a barrel roll.', 'Tuck in behind a rival to slipstream past.', 'Blue pads fire you forward. Aim for them.', 'Press boost exactly on GO for a perfect start.', 'Chain drifts, rolls and near misses. The longer the chain, the more it pays.', 'Finish your roll before you land, or the chain breaks.', 'Save boost for the straights after a loop.', 'Off the track? You restart before the jump, so keep going.', 'Jump through a ring of fire for extra boost.', 'Barrel rolls, cliffs and fire: look under Stunts.'];
 
 class App {
   async start() {
@@ -56,7 +56,7 @@ class App {
   daily() { return daily(params.get('day') ?? dayKey()); }
   /** Offline race: you against seven rivals. An online lobby would hand RaceView the same config with 'remote' entrants. */
   raceConfig(trackId, mode) {
-    const def = findTrack(trackId), i = def.own ? save.unlocked - 1 : TRACKS.indexOf(def), me = { id: 'me', name: 'You', kind: 'local', look: save.look(), levels: save.lv() };
+    const def = findTrack(trackId), i = def.own ? save.unlocked - 1 : tierOf(def), me = { id: 'me', name: 'You', kind: 'local', look: save.look(), levels: save.lv() };
     if (mode === 'trial') return { mode, trackId, seed: 1, laps: 3, solo: true, live: false, coins: false, entrants: [me], trial: { best: save.best[trackId] ?? null, ref: save.ref(trackId), own: save.ghost(trackId) } };
     if (mode === 'daily') { const d = this.daily(), rivals = dailyRivals(d, save.unlocked); return { mode, day: d, trackId, seed: d.seed, twist: d.twist, dark: d.twist === 'dark', entrants: [...rivals.slice(0, 5), { ...me, ...dailyCar(d, save.look(), save.lv()) }, ...rivals.slice(5)] }; }
     if (mode === 'cup') { const { id, round } = save.cup, f = cupField(cupById(id), round), r = f.rivals; return { mode, trackId, cup: { id, round, duel: f.duel }, seed: (Math.random() * 1e9) | 0, entrants: f.duel ? [...r, me] : [...r.slice(0, 5), me, ...r.slice(5)] }; }

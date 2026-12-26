@@ -1,6 +1,6 @@
 // Reports length, clearance between track sections and closure; dumps JSON for plotting.
 import fs from 'node:fs';
-import { TRACKS, getTrack } from '../../src/sim/tracks.js';
+import { ALL_TRACKS, getTrack } from '../../src/sim/tracks.js';
 export function clearance(t) { // worst overlap of two non-adjacent sections, treating decks as slabs
   const bad = [], step = 2, near = Math.ceil(45 / t.ds);
   for (let i = 0; i < t.n; i += step) for (let j = i + near; j < t.n; j += step) {
@@ -21,7 +21,7 @@ export function clearance(t) { // worst overlap of two non-adjacent sections, tr
 }
 if (import.meta.url === `file://${process.argv[1]}`) {
   const out = [];
-  for (const d of TRACKS) {
+  for (const d of ALL_TRACKS) {
     const { track: t } = getTrack(d.id);
     const bad = clearance(t);
     let minY = 1e9; for (let i = 0; i < t.n; i++) minY = Math.min(minY, t.pos[i * 3 + 1] - Math.abs(t.R[i * 3 + 1]) * t.hw[i]);

@@ -8,7 +8,7 @@ Cars on the deck live in track coordinates (`s` along, `d` across, `psi` heading
 
 ## Adding a track
 
-Append to `src/sim/tracks.js` using the builder pieces: `straight, right, left, loop, cork, jump, bumps, pad, width, slalom, drop, close`. `close()` solves the way back to the start line. Then:
+Append to `TRACKS` (circuits) or `STUNTS` (stunt tracks) in `src/sim/tracks.js` using the builder pieces: `straight, right, left, loop, cork, jump, bumps, pad, width, slalom, drop, close`, and for stunts `twist, cliff, ceiling, halfLoop, gloves, tunnel, wobble, plank`. The two groups open on their own (`unlockedCount`), so a new track never shifts what a save has already opened. The place in `TRACKS` sets the rivals; a stunt track names a `tier` instead. Cups and the daily race use the circuits only. `close()` solves the way back to the start line. Then:
 
 ```sh
 node tools/dev/check-tracks.mjs   # reports decks that overlap
