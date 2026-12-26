@@ -19,6 +19,8 @@ export class Input {
     addEventListener('gamepadconnected', () => { this.source = 'pad'; });
     addEventListener('deviceorientation', (e) => { if (e.gamma == null) return; const a = screen.orientation?.angle ?? window.orientation ?? 90; this.tilt = (a === 90 ? e.beta : a === 270 || a === -90 ? -e.beta : e.gamma) / 24; });
   }
+  /** Fingers on the page only ever play: no zooming, and no page left half scrolled when a keyboard closes. */
+  hold() { for (const t of ['gesturestart', 'gesturechange', 'dblclick']) document.addEventListener(t, (e) => e.preventDefault(), { passive: false }); addEventListener('focusout', () => setTimeout(() => scrollTo(0, 0), 60)); }
   async enableTilt() { try { if (DeviceOrientationEvent.requestPermission) return (await DeviceOrientationEvent.requestPermission()) === 'granted'; return true; } catch { return false; } }
   bindTouch(root) {
     const on = (el) => {

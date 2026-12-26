@@ -12,12 +12,22 @@ npm run dev          # http://localhost:5173
 npm run dev:phone    # HTTPS on the local network, open the printed address on a phone
 npm run build        # static site in dist/, host it anywhere
 npm test             # simulation, track, shop and golden tests, about 5 seconds
-npm run test:ui      # plays the built game in a real browser, about 40 seconds
+npm run test:ui      # plays the built game in a real browser, about a minute
 npm run check        # both; run it before every commit
+node tools/dev/icons.mjs   # redraw the app icons from public/icon.svg (needs CHROME=<browser>)
 npm run bake         # redraw the menu outlines and reset the medal times after changing a track
 ```
 
 Browsers only offer WebGPU on secure origins. On a phone use `dev:phone` (accept the self-signed certificate) or any HTTPS host. Over plain HTTP the game still runs, on WebGL 2.
+
+## Install it
+
+The game can be installed and then opens without browser bars, starts without a connection (with everything that has been played before) and always takes the newest version when there is one.
+
+- **iPhone and iPad:** Share > Add to Home Screen, then open "Minicar" from the Home Screen. iPhones do not let web pages fill the screen, so this is the only way to a full screen there; the "Full screen" button shows these steps.
+- **Android and PC:** Settings > Install the game, or the browser's own install button.
+- **Taking your progress along:** on an iPhone the installed game has a store of its own and starts empty. Settings > Progress > "Copy or paste" copies everything as one code to paste in the other place. It works between any two devices and asks before it replaces anything. Ghosts and settings stay behind.
+- **Known iOS 27 fault:** an app opened while the phone lies on its side can come up a strip too short ([WebKit bug 336512](https://bugs.webkit.org/show_bug.cgi?id=336512)). Turning the phone upright and back fixes it until the next start; the game says so when it happens.
 
 ## Publish
 

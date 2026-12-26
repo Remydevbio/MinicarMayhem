@@ -25,7 +25,7 @@ export class Engine {
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
     this.uBlur = uniform(0); this.uFade = uniform(1); this.uBloom = uniform(0.35);
     this.setQuality(quality);
-    addEventListener('resize', () => this.resize());
+    addEventListener('resize', () => this.resize()); new ResizeObserver(() => this.resize()).observe(canvas); // iOS reports the window size too early when the phone turns
     return this;
   }
   setQuality(name) {
@@ -35,9 +35,9 @@ export class Engine {
     this.onquality?.();
   }
   resize() {
-    const w = innerWidth, h = innerHeight;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.q.ratio));
-    this.renderer.setSize(w, h); this.aspect = w / h;
+    const c = this.renderer.domElement, w = this.w = c.clientWidth || innerWidth, h = this.h = c.clientHeight || innerHeight, ratio = Math.min(devicePixelRatio, this.q.ratio), key = `${w} ${h} ${ratio}`; if (key === this.size) return; this.size = key;
+    this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h, false); // the style sheet sets the size on the page
+    this.aspect = w / h;
     if (this.camera) { this.camera.aspect = this.aspect; this.camera.updateProjectionMatrix(); }
   }
   /** Scene + camera to draw; builds the post chain once per pair. */

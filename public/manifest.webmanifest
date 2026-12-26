@@ -1,1 +1,19 @@
-{ "name": "Minicar Mayhem", "short_name": "Minicar", "start_url": "./index.html", "display": "fullscreen", "orientation": "landscape", "background_color": "#ff7a1a", "theme_color": "#ff7a1a", "icons": [{ "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }] }
+{
+  "name": "Minicar Mayhem",
+  "short_name": "Minicar",
+  "description": "Toy cars on crazy tracks: loops, barrel rolls, cliffs and jumps.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#ff7a1a",
+  "theme_color": "#ff7a1a",
+  "categories": ["games"],
+  "icons": [
+    { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "./icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
