@@ -46,6 +46,8 @@ Every push to `main` runs the unit tests, builds the game and puts it on GitHub 
 | Camera / reset car | C / R | Y / Select | |
 | Pause | Esc | Start | II |
 
+Two on one keyboard: player 1 has W A S D, Space (drift), Left Shift (boost), C and R; player 2 the arrows, `/` (drift), Enter (boost), O and L.
+
 Drifting, air time, rolls, slipstreaming and coins fill the boost bar.
 
 - **Perfect start:** press boost exactly on GO. Too early and the chance is gone.
@@ -62,6 +64,8 @@ Thirty circuits in nine worlds, three open at the start. Each new track you fini
 Coins come from pickups, clean drifts (longer and more sideways pays more, hitting the rail forfeits it), prize money and a bonus for the first win on a track. They buy 11 of the 20 cars (three are yours from the start, six are cup prizes), exposed engines, spoilers, exhausts, bumpers, wheels, toppers, finishes, decals and four upgrades. Parts and upgrades fit every car. Anything can be tried on before buying. Prices and payouts are in `src/data/garage.js`. Progress is stored in the browser.
 
 **My tracks:** build your own track from 19 parts on two tabs. Road: straights, turns, spirals, hills, chicanes, boost pads, glass boost tunnels, a narrow plank without rails and a road that wobbles from side to side. Stunts: loops, corkscrews, barrel rolls in place (up to three turns), an upside-down road, half loops that send you back the way you came, cliffs, jumps, jumps through a ring of fire and boxing gloves that punch across the road. The road back to the start is always built for you. If the road runs into itself, the pieces in the way turn red and "Fix it" finds a version that fits. Pick a world and the number of laps, then race seven rivals or your own ghost. Every track has a short code to send to a friend, who pastes it under "Enter a code" (or opens the game with `?code=...`). "Surprise me" makes a random one. "Save or load" puts the whole shelf in one text file, as a backup or to take it to another device; loading adds tracks and never replaces any. Lap times and ghosts stay behind.
+
+**2 players:** split screen on a PC, laptop or TV, on any open track, stunt track or track of your own, with six rivals or just the two of you. Play on one keyboard, with keyboard and gamepad, or with two gamepads. Both use the cars of the same garage and all coins go there; the better result of the two opens tracks and wins the prize money. Whoever loses starts ahead in the next race. Phones stay single player, their screens are too small for two.
 
 **Cups:** six cups of four races each, points for every place. Finish in the top 3 and the boss challenges you one on one; win and the boss's car is yours. Boss cars (a toaster, a sleigh, a shark, a flying saucer, a pixel car and a dragon) cannot be bought. Beating a boss opens the next cup.
 

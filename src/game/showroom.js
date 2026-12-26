@@ -24,10 +24,17 @@ export class Showroom {
   /** Shows a car at once in its light version and swaps in the full model when that has arrived. */
   setCar(look) { this.look = look; this._build(look); if (!hasCar(look.chassis)) loadCars([look.chassis]).then(() => { if (this.look === look) this._build(look); }).catch(() => {}); }
   _build(look) { if (this.car) { this.turn.remove(this.car.group); this.car.dispose(); } this.car = buildCar(look); this.turn.add(this.car.group); this.car.update(0, { speed: 0, steer: 0, slip: 0 }); }
+  /** A second turntable for the car of player 2, or null for just one. */
+  pair(look) {
+    if (!look && !this.ped2) return; if (!this.ped2) { this.ped2 = this.ped.clone(); this.turn2 = new THREE.Group(); this.turn2.position.y = 0.38; this.scene.add(this.ped2, this.turn2); }
+    this.two = !!look; this.look2 = look; for (const [o, x] of [[this.ped, -1], [this.turn, -1], [this.ped2, 1], [this.turn2, 1]]) o.position.x = this.two ? x * 5.2 : 0; this.ped2.visible = this.turn2.visible = this.two; if (this.car2) { this.turn2.remove(this.car2.group); this.car2.dispose(); this.car2 = null; } if (!look) return;
+    const put = () => { if (this.car2) { this.turn2.remove(this.car2.group); this.car2.dispose(); } this.car2 = buildCar(look); this.turn2.add(this.car2.group); this.car2.update(0, { speed: 0, steer: 0, slip: 0 }); };
+    put(); if (!hasCar(look.chassis)) loadCars([look.chassis]).then(() => { if (this.look2 === look) put(); }).catch(() => {});
+  }
   /** Clears the turntable for a model of a track. `ontap` hears which piece was touched. */
   table(on, ontap = null) {
     if (on && !this.model) { this.model = new TrackModel(); this.scene.add(this.model.group); this._hands(); }
-    this.building = on; this.ontap = ontap; this.ped.visible = this.turn.visible = this.props.visible = !on; if (this.model) this.model.group.visible = on && !!this.model.track; if (on) { this.model.car(this.look); this.look3 = { a: 0.5, tilt: 0.72, zoom: 1, rest: 0 }; }
+    if (on) this.pair(null); this.building = on; this.ontap = ontap; this.ped.visible = this.turn.visible = this.props.visible = !on; if (this.model) this.model.group.visible = on && !!this.model.track; if (on) { this.model.car(this.look); this.look3 = { a: 0.5, tilt: 0.72, zoom: 1, rest: 0 }; }
   }
   /** Drag to turn the table, pinch or wheel to come closer, tap to choose a piece. */
   _hands() {
@@ -47,11 +54,11 @@ export class Showroom {
   frame(dt) {
     this.engine.uBlur.value = 0; this.engine.uBloom.value = 0.12; if (this.building) return this._table(dt); this.scene.fog.near = 26; this.scene.fog.far = 74;
     this.spin = (this.spin ?? 0.35) + (0.35 - (this.spin ?? 0.35)) * Math.min(1, dt * 1.5); this.angle += (this.spin + this.drag) * dt; this.turn.rotation.y = this.angle;
-    this.car?.update(dt, { speed: 0, steer: Math.sin(this.angle * 0.7) * 0.6, slip: 0, boosting: false });
+    this.car?.update(dt, { speed: 0, steer: Math.sin(this.angle * 0.7) * 0.6, slip: 0, boosting: false }); if (this.two) { this.turn2.rotation.y = -this.angle; this.car2?.update(dt, { speed: 0, steer: Math.sin(this.angle * 0.7) * -0.6, slip: 0, boosting: false }); }
     // shift the picture so the car sits in the free part of the screen
-    const T = { home: [0.17, 10.5, 2.9], garage: [-0.2, 9.6, 2.7], tracks: [0, 13, 4.2], other: [0, 13, 4] }[this.view] ?? [0, 13, 4], k = Math.min(1, dt * 5), wide = Math.min(1, this.cam.aspect / 1.6);
-    this.off += (T[0] - this.off) * k; this.pos.lerp(V.set(T[1] * 0.35, T[2], T[1]), k); const big = 1 + Math.max(0, tune(this.look?.chassis).len - 4.6) * 0.1; this.cam.position.copy(this.pos).multiplyScalar(big / Math.max(0.55, wide)); this.cam.lookAt(0, 0.95, 0);
-    const { w, h } = this.engine; this.cam.setViewOffset(w, h, -this.off * w, 0, w, h);
+    const T = { home: [0.17, 10.5, 2.9], garage: [-0.2, 9.6, 2.7], tracks: [0, 13, 4.2], duo: [0, 19, 5.2, 0, 0.1], other: [0, 13, 4] }[this.view] ?? [0, 13, 4], k = Math.min(1, dt * 5), wide = Math.min(1, this.cam.aspect / 1.6);
+    this.off += (T[0] - this.off) * k; this.pos.lerp(V.set(T[1] * (T[3] ?? 0.35), T[2], T[1]), k); const big = 1 + Math.max(0, tune(this.look?.chassis).len - 4.6) * 0.1; this.cam.position.copy(this.pos).multiplyScalar(big / Math.max(0.55, wide)); this.cam.lookAt(0, 0.95, 0);
+    const { w, h } = this.engine; this.cam.setViewOffset(w, h, -this.off * w, -(this.low = (this.low ?? 0) + ((T[4] ?? 0) - (this.low ?? 0)) * k) * h, w, h);
   }
 }
 const V = new THREE.Vector3();

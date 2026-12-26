@@ -1,5 +1,6 @@
 import { F_GAP } from '../sim/trackBuilder.js';
 import { COMBO_TIME } from '../data/garage.js';
+import { PLAYERS } from '../data/duo.js';
 export const fmt = (t) => (t == null ? '–' : `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`);
 export const ord = (n) => ['st', 'nd', 'rd'][n - 1] ?? 'th';
 const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
@@ -20,8 +21,10 @@ export class Hud {
     this.fill = this.barEl.firstChild; this.c = {}; [this.chainN, this.chainW, this.chainBar] = this.chainEl.children;
   }
   set(k, v) { if (this.c[k] !== v) { this.c[k] = v; this[k + 'El'].textContent = v; } }
-  begin(race, me, theme) {
-    this.c = {}; this.me = me; this.o = outline(race.track, 256, 16); this.path = new Path2D(this.o.d); this.cols = race.entrants.map((e) => e.look.paint); this.set('of', `/${race.entrants.length}`); this.root.hidden = false; this.root.classList.toggle('solo', race.solo); this.splitEl.innerHTML = ''; this.sayEl.className = 'say disp'; this.tick = 0; this.chainEl.className = 'chain'; this.tip('');
+  /** `players` are the slots of both people on a split screen: each has their colour on the map and on their own place. */
+  begin(race, me, theme, players = null) {
+    this.players = players; this.root.style.setProperty('--mine', players ? PLAYERS[players.indexOf(me)].color : '');
+    this.c = {}; this.me = me; this.o = outline(race.track, 256, 16); this.path = new Path2D(this.o.d); this.cols = race.entrants.map((e, i) => PLAYERS[players?.indexOf(i)]?.color ?? e.look.paint); this.set('of', `/${race.entrants.length}`); this.root.hidden = false; this.root.classList.toggle('solo', race.solo); this.splitEl.innerHTML = ''; this.sayEl.className = 'say disp'; this.tick = 0; this.chainEl.className = 'chain'; this.tip('');
     const b = document.createElement('canvas'); b.width = b.height = 256; const x = b.getContext('2d'); x.lineJoin = x.lineCap = 'round'; x.lineWidth = 15; x.strokeStyle = '#1b1430'; x.stroke(this.path); x.lineWidth = 7; x.strokeStyle = '#fff4dc'; x.stroke(this.path); this.base = b;
   }
   replay(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
@@ -47,7 +50,7 @@ export class Hud {
     this.fill.style.transform = `scaleX(${car.boost.toFixed(3)})`; this.barEl.classList.toggle('hot', car.boosting);
     if (e.combo.n) this.chainBar.style.transform = `scaleX(${Math.max(0, e.combo.t / COMBO_TIME).toFixed(3)})`; else if (this.chainEl.classList.contains('on')) this.chainEnd('');
     if (this.tick++ % 3) return; const x = this.miniEl.getContext('2d'); x.clearRect(0, 0, 256, 256); x.drawImage(this.base, 0, 0);
-    [...race.entrants].sort((a, b) => (a.slot === me) - (b.slot === me)).forEach((q) => { const [a, b] = this.o.map(q.car.p[0], q.car.p[2]), mine = q.slot === me; x.beginPath(); x.arc(a, b, mine ? 11 : 7, 0, 7); x.fillStyle = mine ? '#ffc914' : this.cols[q.slot]; x.strokeStyle = '#1b1430'; x.lineWidth = 3.5; x.fill(); x.stroke(); });
+    const rank = (q) => (q.slot === me ? 2 : this.players?.includes(q.slot) ? 1 : 0); [...race.entrants].sort((a, b) => rank(a) - rank(b)).forEach((q) => { const [a, b] = this.o.map(q.car.p[0], q.car.p[2]), big = rank(q); x.beginPath(); x.arc(a, b, [7, 9.5, 11][big], 0, 7); x.fillStyle = big === 2 && !this.players ? '#ffc914' : this.cols[q.slot]; x.strokeStyle = '#1b1430'; x.lineWidth = 3.5; x.fill(); x.stroke(); });
   }
 }
 export { $ };

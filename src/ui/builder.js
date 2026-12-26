@@ -35,6 +35,10 @@ export class Builder {
     this.m.html(`<section class="tracks cups"><header class="head"><button class="btn" data-a="home">Back</button><h2>My tracks</h2><button class="btn" data-a="garage">Garage</button><span class="chip">${save.coins}</span></header><div class="rail">${tool('build', 'M12 4v16M4 12h16', 'New track', 'Snap it together piece by piece')}${save.own.map(card).reverse().join('')}${tool('lucky', 'M4 8c5 0 9 8 16 8M4 16c5 0 9-8 16-8M17 5l3 3-3 3M17 13l3 3-3 3', 'Surprise me', 'A random track that fits')}${tool('code', 'M9 7l-6 5 6 5M15 7l6 5-6 5', 'Enter a code', 'Race a track a friend made')}${tool('files', 'M4 14v6h16v-6M8 11V3M5 6l3-3 3 3M16 3v8M13 8l3 3 3-3', 'Save or load', 'All your tracks in one file', false)}</div></section>`, 'mine');
     const f = this.m.root.querySelector('[data-first]'); f?.scrollIntoView({ inline: 'center', block: 'nearest' }); this._draw1();
   }
+  /** The tracks that can be raced, with their maps: [{ t, d }], newest first. */
+  ready() {
+    return save.own.map((t) => { const k = JSON.stringify(t.pieces); let o = this.outlines.get(k); if (!o) { const a = assemble(t.pieces); this.outlines.set(k, o = { d: a.track ? outline(a.track).d : '', ok: a.ok }); } return o.ok ? { t, d: o.d } : null; }).filter(Boolean).reverse();
+  }
   /** Works out the little maps one at a time, so a full shelf opens at once on a phone too. */
   _draw1() {
     const el = this.m.view === 'mine' && this.m.root.querySelector('[data-wait]'); if (!el) return;

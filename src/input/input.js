@@ -1,17 +1,24 @@
 import { save } from '../save.js';
 import { isTouch } from '../render/engine.js';
 const dead = (x, d = 0.14) => (Math.abs(x) < d ? 0 : (x - Math.sign(x) * d) / (1 - d));
+/** The keys of a player: the whole keyboard, or one half when two share it. Never Ctrl (Ctrl+W closes the tab) and never both Shift keys (Windows loses track of them). */
+export const KEYS = {
+  keys: { left: ['ArrowLeft', 'KeyA', 'KeyQ'], right: ['ArrowRight', 'KeyD'], gas: ['ArrowUp', 'KeyW', 'KeyZ'], brake: ['ArrowDown', 'KeyS'], drift: ['Space'], boost: ['ShiftLeft', 'ShiftRight', 'KeyN'], back: ['KeyB'], camera: ['KeyC'], respawn: ['KeyR'] },
+  left: { left: ['KeyA'], right: ['KeyD'], gas: ['KeyW'], brake: ['KeyS'], drift: ['Space'], boost: ['ShiftLeft'], back: ['KeyB'], camera: ['KeyC'], respawn: ['KeyR'] },
+  right: { left: ['ArrowLeft'], right: ['ArrowRight'], gas: ['ArrowUp'], brake: ['ArrowDown'], drift: ['Slash', 'Numpad0'], boost: ['Enter', 'NumpadEnter'], back: ['KeyK'], camera: ['KeyO'], respawn: ['KeyL'] },
+};
 const NAV = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'ok', Escape: 'back' };
 
 /** Merges keyboard, gamepad, touch and tilt into the sim's input struct, and emits menu navigation. */
 export class Input {
   constructor() {
-    this.keys = new Set(); this.touch = { left: 0, right: 0, brake: 0, drift: 0, boost: 0 }; this.pad = null; this.prev = []; this.tilt = 0; this.onnav = null; this.onpress = null; this.source = isTouch ? 'touch' : 'keys'; this.repeat = 0;
+    this.keys = new Set(); this.touch = { left: 0, right: 0, brake: 0, drift: 0, boost: 0 }; this.pad = null; this.tilt = 0; this.onnav = null; this.onpress = null; this.source = isTouch ? 'touch' : 'keys'; this.pads = []; this.duo = false; this.last = new Map();
+    navigator.keyboard?.getLayoutMap?.().then((m) => { this.layout = m; }).catch(() => {});
     addEventListener('keydown', (e) => {
       if (e.target.tagName === 'INPUT' && e.target.type !== 'range') return;
       this.source = 'keys';
-      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
-      if (!e.repeat) { const p = { KeyC: 'camera', KeyR: 'respawn', Escape: 'pause', KeyP: 'pause' }[e.code]; if (p && this.onpress?.(p)) return; }
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code) || (this.duo && e.code === 'Slash')) e.preventDefault(); // "/" opens a search in Firefox
+      if (!e.repeat) { if (e.code === 'Escape' || e.code === 'KeyP') { if (this.onpress?.('pause')) return; } for (const who of this.duo ? ['keys', 'left', 'right'] : ['keys']) for (const p of ['camera', 'respawn']) if (KEYS[who][p].includes(e.code)) this.onpress?.(p, who); }
       if (NAV[e.code] && this.onnav?.(NAV[e.code])) e.preventDefault();
       this.keys.add(e.code);
     });
@@ -43,28 +50,34 @@ export class Input {
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(t, (e) => { if (held.delete(e.pointerId)) apply(); });
     addEventListener('blur', () => { held.clear(); apply(); }); zone.addEventListener('contextmenu', (e) => e.preventDefault());
   }
+  /** The name of a key as printed on this keyboard, if the browser knows. */
+  key(code) { return { ShiftLeft: 'Left Shift', Space: 'Space', Enter: 'Enter', ArrowUp: '↑', ArrowLeft: '←', ArrowDown: '↓', ArrowRight: '→' }[code] ?? this.layout?.get(code)?.toUpperCase() ?? { Slash: '/' }[code] ?? code.replace('Key', ''); }
   poll(dt) {
-    const g = [...(navigator.getGamepads?.() ?? [])].find((p) => p && p.connected); this.pad = g ?? null; if (!g) return;
-    const b = g.buttons.map((q) => q.pressed), edge = (i) => b[i] && !this.prev[i];
+    this.pads = [...(navigator.getGamepads?.() ?? [])].filter((p) => p && p.connected); this.pad = this.pads[0] ?? null; for (const g of this.duo ? this.pads : this.pads.slice(0, 1)) this._pad(g, dt);
+  }
+  _pad(g, dt) {
+    const who = `pad${g.index ?? 0}`, m = this.last.get(who) ?? { prev: [], repeat: 0, held: null }, b = g.buttons.map((q) => q.pressed), edge = (i) => b[i] && !m.prev[i]; this.last.set(who, m);
     if (b.some(Boolean) || g.axes.some((a) => Math.abs(a) > 0.4)) this.source = 'pad';
-    if (edge(9)) this.onpress?.('pause'); if (edge(3)) this.onpress?.('camera'); if (edge(8)) this.onpress?.('respawn');
+    if (edge(9)) this.onpress?.('pause'); if (edge(3)) this.onpress?.('camera', who); if (edge(8)) this.onpress?.('respawn', who);
     if (edge(0)) this.onnav?.('ok'); if (edge(1)) this.onnav?.('back');
     const x = g.axes[0] ?? 0, y = g.axes[1] ?? 0, d = b[12] || y < -0.6 ? 'up' : b[13] || y > 0.6 ? 'down' : b[14] || x < -0.6 ? 'left' : b[15] || x > 0.6 ? 'right' : null;
-    this.repeat -= dt; if (!d) this.held = null; else if (d !== this.held) { this.held = d; this.repeat = 0.38; this.onnav?.(d); } else if (this.repeat < 0) { this.repeat = 0.13; this.onnav?.(d); }
-    this.prev = b;
+    m.repeat -= dt; if (!d) m.held = null; else if (d !== m.held) { m.held = d; m.repeat = 0.38; this.onnav?.(d); } else if (m.repeat < 0) { m.repeat = 0.13; this.onnav?.(d); }
+    m.prev = b;
   }
-  read(o) {
-    const k = this.keys, t = this.touch, g = this.pad, h = (...c) => (c.some((x) => k.has(x)) ? 1 : 0), btn = (i) => g?.buttons[i]?.value ?? 0;
-    let st = h('ArrowRight', 'KeyD') - h('ArrowLeft', 'KeyA', 'KeyQ') + t.right - t.left;
+  /** Fills the input of one car. One player may use everything at once; with `who` ('left', 'right', 'keys' or 'pad0'...) only that device counts. */
+  read(o, who = null) {
+    const k = this.keys, t = who ? IDLE : this.touch, K = who ? KEYS[who] : KEYS.keys, g = who ? this.padOf(who) : this.pad, h = (n) => (K?.[n].some((x) => k.has(x)) ? 1 : 0), btn = (i) => g?.buttons[i]?.value ?? 0, touch = !who && this.source === 'touch';
+    let st = h('right') - h('left') + t.right - t.left;
     if (g) st += Math.sign(dead(g.axes[0] ?? 0)) * Math.abs(dead(g.axes[0] ?? 0)) ** 1.35 + (btn(15) - btn(14));
-    if (save.settings.tilt && this.source === 'touch') st += dead(this.tilt, 0.08);
-    o.steer = Math.max(-1, Math.min(1, st)); o.brake = Math.max(h('ArrowDown', 'KeyS'), btn(6), t.brake);
-    const auto = save.settings.autoGas && this.source === 'touch';
-    o.throttle = o.brake > 0.1 ? 0 : Math.max(h('ArrowUp', 'KeyW', 'KeyZ'), btn(7), btn(0), auto ? 1 : 0);
-    o.drift = !!(h('Space') || btn(2) > 0.5 || btn(5) > 0.5 || t.drift); o.boost = !!(h('ShiftLeft', 'ShiftRight', 'KeyN') || btn(1) > 0.5 || btn(4) > 0.5 || t.boost);
-    if (o.boost && this.source === 'touch') o.throttle = 1;
-    o.lookBack = !!(h('KeyB') || btn(11) > 0.5);
+    if (save.settings.tilt && touch) st += dead(this.tilt, 0.08);
+    o.steer = Math.max(-1, Math.min(1, st)); o.brake = Math.max(h('brake'), btn(6), t.brake);
+    o.throttle = o.brake > 0.1 ? 0 : Math.max(h('gas'), btn(7), btn(0), save.settings.autoGas && touch ? 1 : 0);
+    o.drift = !!(h('drift') || btn(2) > 0.5 || btn(5) > 0.5 || t.drift); o.boost = !!(h('boost') || btn(1) > 0.5 || btn(4) > 0.5 || t.boost);
+    if (o.boost && touch) o.throttle = 1;
+    o.lookBack = !!(h('back') || btn(11) > 0.5);
     return o;
   }
-  rumble(s, w, ms) { if (this.source === 'pad') this.pad?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: s, weakMagnitude: w }).catch(() => {}); else if (this.source === 'touch' && s > 0.3) navigator.vibrate?.(Math.min(60, ms * 0.4)); }
+  padOf(who) { return this.pads.find((p) => `pad${p.index ?? 0}` === who) ?? null; }
+  rumble(s, w, ms, who = null) { const g = who ? this.padOf(who) : this.source === 'pad' ? this.pad : null; if (g) g.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: s, weakMagnitude: w }).catch(() => {}); else if (!who && this.source === 'touch' && s > 0.3) navigator.vibrate?.(Math.min(60, ms * 0.4)); }
 }
+const IDLE = { left: 0, right: 0, brake: 0, drift: 0, boost: 0 };

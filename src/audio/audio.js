@@ -13,12 +13,8 @@ export class Audio {
     if (this.ctx) { this.ctx.resume(); return; }
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
     const c = this.ctx = new C(), comp = c.createDynamicsCompressor(); comp.connect(c.destination);
-    this.sfx = c.createGain(); this.mus = c.createGain(); this.eng = c.createGain(); this.eng.gain.value = 0; this.sfx.connect(comp); const mf = this.mf = c.createBiquadFilter(); mf.type = 'lowpass'; mf.frequency.value = 18000; this.mus.connect(mf).connect(comp); this.eng.connect(this.sfx);
+    this.sfx = c.createGain(); this.mus = c.createGain(); this.eng = c.createGain(); this.motors = []; this.sfx.connect(comp); const mf = this.mf = c.createBiquadFilter(); mf.type = 'lowpass'; mf.frequency.value = 18000; this.mus.connect(mf).connect(comp); this.eng.connect(this.sfx);
     const nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.noise = nb;
-    // motor: two saws and a sub through a low-pass, plus the whine of a small electric can motor
-    const lp = this.lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 3; lp.connect(this.eng);
-    const osc = (type, gain, to) => { const o = c.createOscillator(), g = c.createGain(); o.type = type; g.gain.value = gain; o.connect(g).connect(to); o.start(); return [o, g]; };
-    this.o1 = osc('sawtooth', 0.16, lp); this.o2 = osc('sawtooth', 0.12, lp); this.o3 = osc('square', 0.1, lp); this.wh = osc('triangle', 0.025, this.eng);
     const loop = (type, f, q) => { const s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = nb; s.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b).connect(g).connect(this.sfx); s.start(); return [b, g]; };
     this.wind = loop('bandpass', 700, 0.6); this.skid = loop('bandpass', 1900, 3.5); this.jet = loop('lowpass', 900, 1); this.roll = loop('lowpass', 260, 0.8);
     this.volumes(); this.step = 0; this.next = c.currentTime + 0.1; setInterval(() => this._music(), 60);
@@ -27,16 +23,26 @@ export class Audio {
   song(i) { this.track = SONGS[i]; this.step = 0; this.final = false; this.mood(1); }
   /** 1 is the full mix, 0 is heard through a pillow: in the air, after a crash, while paused. */
   mood(open) { if (this.ctx && open !== this.open) { this.open = open; this.mf.frequency.setTargetAtTime(500 * 36 ** open, this.ctx.currentTime, open === 1 ? 0.12 : 0.05); } }
-  /** car: { speed, vmax, throttle, boosting, slide, air } or null in menus */
-  engine(car) {
-    const c = this.ctx; if (!c) return; const t = c.currentTime, set = (p, v, k = 0.05) => p.setTargetAtTime(v, t, k);
-    if (!car) { set(this.eng.gain, 0); for (const [, g] of [this.wind, this.skid, this.jet, this.roll]) set(g.gain, 0); return; }
-    const v = Math.max(0, car.speed), gears = [0, 22, 40, 58, 76, 400]; let g = 0; while (v > gears[g + 1]) g++; const span = g === 4 ? 45 : gears[g + 1] - gears[g], r = Math.min(1.2, (v - gears[g]) / span);
-    const f = 52 + r * 62 + g * 11 + (car.air ? 22 : 0) + (car.boosting ? 14 : 0);
-    set(this.o1[0].frequency, f, 0.03); set(this.o2[0].frequency, f * 1.505, 0.03); set(this.o3[0].frequency, f * 0.5, 0.03); set(this.wh[0].frequency, 300 + v * 17, 0.05);
-    set(this.lp.frequency, 320 + r * 900 + car.throttle * 700 + (car.boosting ? 900 : 0)); set(this.eng.gain, 0.42 + car.throttle * 0.25);
-    const k = v / 100; set(this.wind[1].gain, k * k * 0.42); set(this.wind[0].frequency, 500 + k * 1300); set(this.skid[1].gain, car.air ? 0 : Math.min(0.32, car.slide * 0.035)); set(this.skid[0].frequency, 1500 + v * 7);
-    set(this.jet[1].gain, car.boosting ? 0.5 : 0); set(this.roll[1].gain, car.air ? 0 : Math.min(0.4, k * 0.45));
+  /** One motor: two saws and a sub through a low-pass, plus the whine of a small electric can motor. `pan` puts it on one side. */
+  _motor(pan) {
+    const c = this.ctx, out = c.createGain(), lp = c.createBiquadFilter(), side = pan && c.createStereoPanner?.(); out.gain.value = 0; if (side) { side.pan.value = pan; out.connect(side).connect(this.eng); } else out.connect(this.eng); lp.type = 'lowpass'; lp.Q.value = 3; lp.connect(out);
+    const osc = (type, gain, to) => { const o = c.createOscillator(), g = c.createGain(); o.type = type; g.gain.value = gain; o.connect(g).connect(to); o.start(); return o.frequency; };
+    return { out: out.gain, lp: lp.frequency, f: [[osc('sawtooth', 0.16, lp), 1], [osc('sawtooth', 0.12, lp), 1.505], [osc('square', 0.1, lp), 0.5]], whine: osc('triangle', 0.025, out) };
+  }
+  /** One car per player: { speed, throttle, boosting, slide, air }, or null for silence. Two players hear their own motor on their own side. */
+  engine(...cars) {
+    const c = this.ctx; if (!c) return; const t = c.currentTime, set = (p, v, k = 0.05) => p.setTargetAtTime(v, t, k), duo = cars.length > 1, on = cars.filter(Boolean);
+    cars.forEach((car, i) => {
+      const m = car ? (this.motors[duo ? i + 1 : 0] ??= this._motor(duo ? (i ? 0.7 : -0.7) : 0)) : null; if (!m) return;
+      const v = Math.max(0, car.speed), gears = [0, 22, 40, 58, 76, 400]; let g = 0; while (v > gears[g + 1]) g++; const span = g === 4 ? 45 : gears[g + 1] - gears[g], r = Math.min(1.2, (v - gears[g]) / span);
+      const f = 52 + r * 62 + g * 11 + (car.air ? 22 : 0) + (car.boosting ? 14 : 0) + (duo ? i * 5 : 0);
+      for (const [p, k] of m.f) set(p, f * k, 0.03); set(m.whine, 300 + v * 17, 0.05); set(m.lp, 320 + r * 900 + car.throttle * 700 + (car.boosting ? 900 : 0)); set(m.out, (0.42 + car.throttle * 0.25) * (duo ? 0.8 : 1));
+    });
+    this.motors.forEach((m, i) => { if (!(duo ? cars[i - 1] : i === 0 && cars[0])) set(m.out, 0); });
+    if (!on.length) { for (const [, g] of [this.wind, this.skid, this.jet, this.roll]) set(g.gain, 0); return; }
+    const v = Math.max(0, ...on.map((q) => q.speed)), k = v / 100, down = on.filter((q) => !q.air), slide = Math.max(0, ...down.map((q) => q.slide)); // the road and the wind are shared
+    set(this.wind[1].gain, k * k * 0.42); set(this.wind[0].frequency, 500 + k * 1300); set(this.skid[1].gain, Math.min(0.32, slide * 0.035)); set(this.skid[0].frequency, 1500 + v * 7);
+    set(this.jet[1].gain, on.some((q) => q.boosting) ? 0.5 : 0); set(this.roll[1].gain, down.length ? Math.min(0.4, k * 0.45) : 0);
   }
   tone(f, d, { type = 'square', g = 0.2, to = f, at = 0, out = this.sfx } = {}) {
     const c = this.ctx; if (!c) return; const t = c.currentTime + at, o = c.createOscillator(), a = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + d);

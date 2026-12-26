@@ -97,7 +97,7 @@ export async function scatter(scene, track, theme, seed, density, keep = []) {
     if (r() < 0.72) { const i = Math.floor(r() * n), o = i * 3, side = (r() < 0.5 ? -1 : 1) * (hw[i] + rad + 3 + r() * r() * 45), l = Math.hypot(track.T[o], track.T[o + 2]) || 1; x = pos[o] - (track.T[o + 2] / l) * side; z = pos[o + 2] + (track.T[o] / l) * side; }
     else { x = x0 - 160 + r() * (x1 - x0 + 320); z = z0 - 160 + r() * (z1 - z0 + 320); }
     if (!free(x, z, rad, h)) continue;
-    placed.push([x, z, rad]); k++;
+    placed.push([x, z, rad, h]); k++;
     (bins[p[0]] ??= []).push(new THREE.Matrix4().compose(new THREE.Vector3(x, -0.05, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * 6.283), new THREE.Vector3(sc, sc, sc)));
   }
   const add = (g, list, shadow, m = mat) => { const q = new THREE.InstancedMesh(g, m, list.length); list.forEach((a, i) => q.setMatrixAt(i, a)); q.castShadow = shadow; q.receiveShadow = true; q.computeBoundingSphere(); scene.add(q); return q; };
@@ -107,5 +107,5 @@ export async function scatter(scene, track, theme, seed, density, keep = []) {
     const gm = propMaterial(); gm.side = THREE.DoubleSide; const sway = sin(time.mul(1.7).add(positionWorld.x.mul(0.05))).mul(positionLocal.y).mul(0.05); gm.positionNode = positionLocal.add(vec3(sway, 0, sway.mul(0.6)));
     if (list.length) add(geo.grass, list, false, gm);
   }
-  return placed.length;
+  return placed; // [x, z, radius, height] of everything standing around
 }

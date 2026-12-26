@@ -3,41 +3,44 @@ import { attribute, instancedBufferAttribute, uv, length, smoothstep, vec4, unif
 
 const M = new THREE.Matrix4(), S = new THREE.Vector3(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), D = new THREE.Vector3();
 
-/** Pooled billboards: sparks, dust, confetti. One draw call each for lit and additive. */
+/** Pooled billboards: sparks, dust, confetti. One draw call each for lit and additive, and for every camera they have to face. */
 export class Particles {
-  constructor(scene, max, additive) {
+  constructor(scene, max, additive, cams = 1) {
     this.max = max; this.i = 0; this.list = Array.from({ length: max }, () => ({ life: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), g: 0, size: 1, grow: 0, t: 1, a: 1, stretch: 0 }));
     const g = new THREE.PlaneGeometry(1, 1); this.col = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); this.col.setUsage(THREE.DynamicDrawUsage);
     const c = instancedBufferAttribute(this.col), m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, side: THREE.DoubleSide });
     m.colorNode = c.rgb; m.opacityNode = c.a.mul(smoothstep(1, additive ? 0.2 : 0, length(uv().sub(0.5)).mul(2)));
-    this.mesh = new THREE.InstancedMesh(g, m, max); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; scene.add(this.mesh);
+    this.meshes = Array.from({ length: cams }, (_, i) => { const q = new THREE.InstancedMesh(g, m, max); q.frustumCulled = false; q.renderOrder = 5; if (cams > 1) q.layers.set(i + 1); scene.add(q); return q; });
   }
   emit(p, v, { life = 0.5, size = 0.4, grow = 0, g = 0, color = '#fff', a = 1, stretch = 0, drag = 0 } = {}) {
     const o = this.list[this.i], k = this.i; this.i = (this.i + 1) % this.max;
     o.p.copy(p); o.v.copy(v); o.life = o.t = life; o.size = size; o.grow = grow; o.g = g; o.a = a; o.stretch = stretch; o.drag = drag;
     const c = C.set(color); this.col.setXYZW(k, c.r, c.g, c.b, a);
   }
-  update(dt, cam) {
+  update(dt, ...cams) {
     this.list.forEach((o, i) => {
-      if (o.life <= 0) { this.mesh.setMatrixAt(i, M.makeScale(0, 0, 0)); return; }
+      if (o.life <= 0) { M.makeScale(0, 0, 0); for (const q of this.meshes) q.setMatrixAt(i, M); return; }
       o.life -= dt; o.v.y -= o.g * dt; if (o.drag) o.v.multiplyScalar(Math.exp(-o.drag * dt)); o.p.addScaledVector(o.v, dt); o.size += o.grow * dt;
       const k = Math.max(0, o.life / o.t); this.col.setW(i, o.a * k);
-      if (o.stretch) { // align the quad with its motion
-        D.copy(o.v); const l = D.length(); D.normalize(); P.subVectors(cam.position, o.p).cross(D).normalize(); const z = new THREE.Vector3().crossVectors(P, D);
-        M.makeBasis(P.multiplyScalar(o.size), D.multiplyScalar(o.size + l * o.stretch), z).setPosition(o.p);
-      } else M.compose(o.p, cam.quaternion, S.setScalar(o.size));
-      this.mesh.setMatrixAt(i, M);
+      this.meshes.forEach((mesh, n) => {
+        const cam = cams[n];
+        if (o.stretch) { // align the quad with its motion
+          D.copy(o.v); const l = D.length(); D.normalize(); P.subVectors(cam.position, o.p).cross(D).normalize(); const z = new THREE.Vector3().crossVectors(P, D);
+          M.makeBasis(P.multiplyScalar(o.size), D.multiplyScalar(o.size + l * o.stretch), z).setPosition(o.p);
+        } else M.compose(o.p, cam.quaternion, S.setScalar(o.size));
+        mesh.setMatrixAt(i, M);
+      });
     });
-    this.mesh.instanceMatrix.needsUpdate = true; this.col.needsUpdate = true;
+    for (const q of this.meshes) q.instanceMatrix.needsUpdate = true; this.col.needsUpdate = true;
   }
 }
 const C = new THREE.Color();
 
 /** World-space streaks that wrap around the camera; they stand still, so passing them reads as speed. */
 export class SpeedLines {
-  constructor(scene, n = 70) {
+  constructor(scene, n = 70, layer = 0) {
     this.n = n; const g = new THREE.BoxGeometry(0.035, 0.035, 1), m = new THREE.MeshBasicNodeMaterial({ color: '#ffffff', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
-    this.o = uniform(0); m.opacityNode = this.o; this.mesh = new THREE.InstancedMesh(g, m, n); this.mesh.frustumCulled = false; scene.add(this.mesh);
+    this.o = uniform(0); m.opacityNode = this.o; this.mesh = new THREE.InstancedMesh(g, m, n); this.mesh.frustumCulled = false; this.mesh.layers.set(layer); scene.add(this.mesh);
     this.p = Array.from({ length: n }, () => new THREE.Vector3(1e6, 0, 0));
   }
   update(cam, vel, speed) {
