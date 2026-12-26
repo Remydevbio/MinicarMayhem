@@ -2,6 +2,8 @@
 
 A 3D toy-car racer for the browser: customisable die-cast cars on plastic track with loops, corkscrews, wall rides, 45° banks and jumps over the track itself. Built with three.js (WebGPU, falling back to WebGL 2 by itself).
 
+**Play it:** https://remydevbio.github.io/MinicarMayhem/
+
 ## Run
 
 ```sh
@@ -16,6 +18,10 @@ npm run bake         # redraw the menu outlines and reset the medal times after 
 ```
 
 Browsers only offer WebGPU on secure origins. On a phone use `dev:phone` (accept the self-signed certificate) or any HTTPS host. Over plain HTTP the game still runs, on WebGL 2.
+
+## Publish
+
+Every push to `main` runs the unit tests, builds the game and puts it on GitHub Pages (`.github/workflows/pages.yml`). This needs one setting, once: in the repository, Settings > Pages > Source: "GitHub Actions". To publish again without a push, use "Run workflow" on the Actions tab.
 
 ## Controls
 
