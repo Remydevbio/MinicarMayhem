@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { TRACKS, getTrack } from '../src/sim/tracks.js';
+import { ALL_TRACKS, getTrack, tierOf } from '../src/sim/tracks.js';
 import { Race } from '../src/sim/race.js';
 import { makeRivals } from '../src/sim/roster.js';
 import { defaultCar, CHASSIS } from '../src/data/garage.js';
@@ -13,7 +13,7 @@ const OUT = JSON.parse(fs.readFileSync(new URL('../src/data/outlines.json', impo
 
 /** Every sixth track, so that six files share the work and run side by side. */
 export function checkTracks(shard, of = 6) {
-  for (const [i, d] of TRACKS.entries()) {
+  for (const [i, d] of ALL_TRACKS.entries()) {
     if (i % of !== shard) continue;
     test(`${d.id}: closed, smooth, no overlapping deck, menu outline up to date`, () => {
       const { track: t } = getTrack(d.id);
@@ -26,7 +26,7 @@ export function checkTracks(shard, of = 6) {
       assert.equal(OUT[d.id], outline(t).d, 'run: npm run bake');
     });
     test(`${d.id}: full grid finishes`, () => {
-      const r = new Race({ trackId: d.id, entrants: [...makeRivals(d, i), me()], seed: 5 });
+      const r = new Race({ trackId: d.id, entrants: [...makeRivals(d, tierOf(d)), me()], seed: 5 });
       while (r.time < 300 && r.entrants.some((e) => e.finish === null)) r.step();
       assert.ok(r.entrants.every((e) => e.finish !== null));
       assert.ok(r.entrants.reduce((n, e) => n + e.stats.crashes, 0) <= 8);

@@ -1,4 +1,4 @@
-import { TRACKS, unlockedCount } from './sim/tracks.js';
+import { TRACKS, STUNTS, groupOf, unlockedCount } from './sim/tracks.js';
 import { defaultCar, fixLook, CHASSIS, UPGRADES, partPrice, chassis, prize, FIRST_WIN, MEDALS, medalFor } from './data/garage.js';
 import { dayNumber, dailyBonus } from './sim/daily.js';
 import { CUPS, POINTS, cupTable, newCup, scoreCup } from './data/cups.js';
@@ -19,7 +19,7 @@ export class Save {
     for (const id of Object.keys(this.cars)) this.cars[id] = fixLook({ ...defaultCar(id), ...this.cars[id] });
   }
   write() { try { localStorage.setItem(KEY, JSON.stringify({ ...this })); } catch { /* as above */ } }
-  reset() { const ids = [...TRACKS, ...this.own]; Object.assign(this, fresh()); this.write(); try { for (const t of ids) localStorage.removeItem(GHOST + t.id); } catch { /* as above */ } }
+  reset() { const ids = [...TRACKS, ...STUNTS, ...this.own]; Object.assign(this, fresh()); this.write(); try { for (const t of ids) localStorage.removeItem(GHOST + t.id); } catch { /* as above */ } }
   look(id = this.current) { return { ...defaultCar(id), ...this.cars[id], chassis: id }; }
   setLook(patch) { this.cars[this.current] = { ...this.look(), ...patch }; this.write(); }
   lv() { return this.tuned; }
@@ -30,7 +30,9 @@ export class Save {
   _own(id) { this.owned.push(id); for (const g of chassis(id).gift ?? []) if (!this.parts.includes(g)) this.parts.push(g); }
   /** Boss cars have no price: they can only be won. */
   buyCar(id) { const c = chassis(id); if (c.prize || this.owned.includes(id) || !this.pay(c.price)) return false; this._own(id); this.current = id; this.write(); return true; }
-  get unlocked() { return unlockedCount(this.podiums); }
+  /** How many circuits are open, and how many tracks of any group. */
+  get unlocked() { return this.open(TRACKS); }
+  open(list) { return unlockedCount(this.podiums, list); }
   /** The lap time that medals are measured against. */
   ref(trackId) { return REFS[trackId] ?? this.own.find((t) => t.id === trackId)?.ref ?? null; }
   medal(trackId) { const ref = this.ref(trackId); return ref ? medalFor(ref, this.best[trackId]) : 0; }
@@ -91,12 +93,12 @@ export class Save {
   }
   /** Banks a result: prize for the place, first win on a track, plus coins and drift money from the race. */
   result(track, place, best, coins) {
-    const { id: trackId, stars } = track, before = this.unlocked, lap = this.lap(trackId, best);
+    const { id: trackId, stars } = track, list = groupOf(trackId), before = this.open(list), lap = this.lap(trackId, best);
     const bonus = place === 1 && this.podiums[trackId] !== 1 ? FIRST_WIN : 0;
     if (place <= 3) this.podiums[trackId] = Math.min(place, this.podiums[trackId] ?? 9);
     const pay = prize(place, stars), earned = pay + bonus + coins;
     this.coins += earned; this.write();
-    return { ...lap, prize: pay, bonus, earned: earned + lap.medalCoins, opened: this.unlocked > before ? TRACKS[this.unlocked - 1] : null };
+    return { ...lap, prize: pay, bonus, earned: earned + lap.medalCoins, opened: this.open(list) > before ? list[this.open(list) - 1] : null };
   }
 }
 export const save = new Save();

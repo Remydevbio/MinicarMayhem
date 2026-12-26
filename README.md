@@ -45,7 +45,9 @@ Drifting, air time, rolls, slipstreaming and coins fill the boost bar.
 
 ## Progression
 
-Thirty tracks in nine worlds, three open at the start. Each new track you finish in the top 3 opens the next one.
+Thirty circuits in nine worlds, three open at the start. Each new track you finish in the top 3 opens the next one.
+
+**Stunt tracks:** six more under the "Stunts" tab, each with barrel rolls, cliffs and rings of fire: Barrel of Fun, Ring Leader, Cliffhanger, Topsy Turvy, Knockout Alley and Inferno Drop. The first is open from the start and they open one after another, whatever you have reached on the circuits. Coins, lap medals and ghosts work as usual; cups and the daily race stay on the circuits.
 
 Coins come from pickups, clean drifts (longer and more sideways pays more, hitting the rail forfeits it), prize money and a bonus for the first win on a track. They buy 11 of the 20 cars (three are yours from the start, six are cup prizes), exposed engines, spoilers, exhausts, bumpers, wheels, toppers, finishes, decals and four upgrades. Parts and upgrades fit every car. Anything can be tried on before buying. Prices and payouts are in `src/data/garage.js`. Progress is stored in the browser.
 

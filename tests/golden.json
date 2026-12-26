@@ -239,6 +239,54 @@
    "shape": "f0b319cc304a",
    "lap": 42.708,
    "rivals": "4641991eabf1"
+  },
+  "barrel-of-fun": {
+   "name": "Barrel of Fun",
+   "laps": 3,
+   "length": 2234.053,
+   "shape": "d09480eeb2b5",
+   "lap": 25.258,
+   "rivals": "ec200509a16f"
+  },
+  "ring-leader": {
+   "name": "Ring Leader",
+   "laps": 3,
+   "length": 2205.242,
+   "shape": "c1eae4edb103",
+   "lap": 24.583,
+   "rivals": "2bd3df67117c"
+  },
+  "cliffhanger": {
+   "name": "Cliffhanger",
+   "laps": 3,
+   "length": 2429.963,
+   "shape": "137670acb71a",
+   "lap": 27.542,
+   "rivals": "987bd4a71b64"
+  },
+  "topsy-turvy": {
+   "name": "Topsy Turvy",
+   "laps": 3,
+   "length": 2692.996,
+   "shape": "2d16147a727b",
+   "lap": 30.825,
+   "rivals": "764d9d38985d"
+  },
+  "knockout-alley": {
+   "name": "Knockout Alley",
+   "laps": 3,
+   "length": 2772.07,
+   "shape": "42a9721db1f8",
+   "lap": 32.883,
+   "rivals": "f791102ac5b0"
+  },
+  "inferno-drop": {
+   "name": "Inferno Drop",
+   "laps": 3,
+   "length": 3178.608,
+   "shape": "bb0137db5506",
+   "lap": 36.567,
+   "rivals": "59b7cc56d0d3"
   }
  },
  "cars": {

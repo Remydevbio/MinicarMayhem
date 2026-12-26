@@ -18,7 +18,7 @@ if (process.env.ONE) {
     const fail = (k) => { why[k] = (why[k] ?? 0) + 1; };
     let t; try { const b = new TrackBuilder(); new Function('b', 'return ' + src)(b); t = b.finish(); } catch (e) { fail(e.message); continue; }
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, y = 1e9; for (let i = 0; i < t.n; i++) { const o = i * 3; x0 = Math.min(x0, t.pos[o]); x1 = Math.max(x1, t.pos[o]); z0 = Math.min(z0, t.pos[o + 2]); z1 = Math.max(z1, t.pos[o + 2]); y = Math.min(y, t.pos[o + 1] - Math.abs(t.R[o + 1]) * t.hw[i]); }
-    if (y < 1.2) { fail('low'); continue; } if (t.closeInfo.L > 420) { fail('long close'); continue; } if (t.closeInfo.grade > 0.3) { fail('steep close'); continue; } if (Math.max(x1 - x0, z1 - z0) > 1000) { fail('wide'); continue; }
+    if (y < 1.2) { fail('low'); continue; } if (t.flags.some((_, i) => t.N[i * 3 + 1] < -0.3 && t.pos[i * 3 + 1] < 9)) { fail('cars would drag along the floor'); continue; } if (t.closeInfo.L > 420) { fail('long close'); continue; } if (t.closeInfo.grade > 0.3) { fail('steep close'); continue; } if (Math.max(x1 - x0, z1 - z0) > 1000) { fail('wide'); continue; }
     let kink = 0; for (let k = 0; k < t.n; k++) { const a = k * 3, b = ((k + 1) % t.n) * 3, dot = (v) => v[a] * v[b] + v[a + 1] * v[b + 1] + v[a + 2] * v[b + 2]; if (dot(t.T) < 0.975 || dot(t.N) < 0.965) kink++; }
     if (kink) { fail('kink'); continue; }
     if (clearance(t).length) { fail('collide'); continue; }

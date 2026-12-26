@@ -1,9 +1,10 @@
 // Runs an AI-only race on each track and prints pace, air time and crashes.
-import { TRACKS } from '../../src/sim/tracks.js';
+import { ALL_TRACKS, tierOf } from '../../src/sim/tracks.js';
 import { Race, TICK } from '../../src/sim/race.js';
 import { makeRivals } from '../../src/sim/roster.js';
 import { defaultCar } from '../../src/data/garage.js';
-TRACKS.forEach((d, i) => {
+ALL_TRACKS.forEach((d) => {
+  const i = tierOf(d);
   const me = { id: 'me', name: 'me', kind: 'ai', skill: 1, levels: {}, look: defaultCar('comet') };
   const r = new Race({ trackId: d.id, entrants: [...makeRivals(d, i), me], seed: 3 });
   const crash = {}; let walls = 0;
