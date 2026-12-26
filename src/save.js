@@ -8,7 +8,7 @@ import REFS from './data/medals.json' with { type: 'json' };
 const KEY = 'minicar-mayhem-v1', GHOST = 'minicar-ghost-';
 const fresh = () => ({
   coins: 0, podiums: {}, best: {}, owned: CHASSIS.filter((c) => !c.price && !c.prize).map((c) => c.id), parts: [], cars: {}, tuned: {}, current: 'bolt', last: TRACKS[0].id, perfect: 0, medalPaid: {}, daily: { key: null, place: null, won: null, streak: 0 }, cup: null, cups: {}, own: [], ownNext: 1,
-  settings: { quality: 'auto', music: 0.5, sfx: 0.8, tilt: false, autoGas: matchMedia('(pointer: coarse)').matches, shake: true },
+  settings: { quality: 'auto', music: 0.5, sfx: 0.8, tilt: false, autoGas: matchMedia('(pointer: coarse)').matches, shake: true, duo: { car: 'comet', rivals: true } },
 });
 export class Save {
   constructor() {

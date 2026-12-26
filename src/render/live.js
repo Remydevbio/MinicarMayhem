@@ -57,20 +57,20 @@ export class LiveView {
   _basis(q) { const { R, N, T } = this.f; return q.setFromRotationMatrix(M.makeBasis(BR.set(...R), BN.set(...N), BT.set(-T[0], -T[1], -T[2]))); }
 
   update(dt, alpha) {
-    const { live, race } = this; if (!live) return; this.t += dt; const { def, items } = live, lag = (alpha - 1) * TICK, me = race.entrants[this.view.me];
+    const { live, race } = this; if (!live) return; this.t += dt; const { def, items } = live, lag = (alpha - 1) * TICK, { seats } = this.view; for (const q of seats ?? []) q.gone.clear();
     if (this.things) {
       this.things.forEach((o, i) => { o.visible = false; if (this.discs[i]) this.discs[i].visible = false; if (this.rings) this.rings[i].visible = false; });
       items.forEach((it, i) => { const o = this.things[i], disc = this.discs[i]; if (!o) return; o.visible = disc.visible = true; this[`_${def.kind}`](it, o, disc, i, lag); });
     }
     if (def.kind === 'swipe') this._swipe(dt, items);
     this.stands.forEach((c, i) => { if (!c?.body) return; const sp = live.spots[i], q = sp.t; const up = q >= 0 && q < 1.6 ? Math.sin(clamp(q / 1.3, 0, 1) * Math.PI) : 0, kick = q > 0.15 && q < 1.2 ? Math.abs(Math.sin(q * 16)) * 0.05 : 0; c.body.scale.set(1 + kick, 1 - kick + up * 0.03, 1 + kick); c.body.rotation.z = Math.sin(q * 40) * kick * 0.8; });
-    if (this.lava) { const want = me.lap >= race.laps && race.laps > 1 ? this.lavaTop : -6; this.lava.position.y += (want - this.lava.position.y) * (1 - Math.exp(-0.35 * dt)); }
+    if (this.lava) { const want = race.laps > 1 && race.humans.some((e) => e.lap >= race.laps) ? this.lavaTop : -6; this.lava.position.y += (want - this.lava.position.y) * (1 - Math.exp(-0.35 * dt)); }
   }
 
   _roll(it, o, disc, i, lag) {
     const r = this.live.def.r, s = it.s + it.vs * lag; this._at(s, it.d, it.h + r, o.position); this._basis(o.quaternion); const lean = clamp(it.vd * 0.03, -0.35, 0.35);
     o.quaternion.multiply(Q.setFromAxisAngle(Z, -lean)).multiply(Q.setFromAxisAngle(A.set(1, 0, 0), -it.roll)); o.scale.setScalar(r); this._shade(disc, s, it.d, r * 2.3 * clamp(1 - it.h / 14, 0.2, 1)); disc.visible = it.warn;
-    if (this.track.delta(s, this.race.entrants[this.view.me].car.s) < -1 && o.position.distanceTo(this.view.cam.cam.position) < r + 5) o.visible = false; // passed it: never let it fill the camera
+    for (const q of this.view.seats) if (this.track.delta(s, this.race.entrants[q.slot].car.s) < -1 && o.position.distanceTo(q.cam.cam.position) < r + 5) q.gone.add(o); // passed it: never let it fill the camera
     if (it.h < 0.5 && it.h > -0.5 && Math.random() < 0.3) this._puff(o.position, r, 1);
   }
   _shade(disc, s, d, size) { this._at(s, d, 0.13, disc.position); this._basis(disc.quaternion); disc.scale.set(size, 1, size); }
@@ -93,11 +93,11 @@ export class LiveView {
   }
 
   _swipe(dt, items) {
-    const { live, race, view, zone } = this; zone.visible = false; const me = view.cars[view.me].p;
+    const { live, race, view, zone } = this, at = view.seats.map((s) => view.cars[s.slot].p); zone.visible = false;
     this.stands.forEach((c, i) => {
       if (!c) return; const it = items.find((q) => q.sp === live.spots[i]), t = this.t + c.ph; c.g.position.y = 0;
-      // it watches you go by
-      A.copy(me).sub(c.g.position); const yaw = clamp(turn(Math.atan2(A.x, A.z) - c.face), -1.1, 1.1), k = 1 - Math.exp(-6 * dt); c.head.rotation.y += (yaw - c.head.rotation.y) * k; c.head.rotation.x = 0.28 + Math.sin(t * 0.7) * 0.05; c.head.rotation.z = Math.sin(t * 0.9) * 0.08; c.head.position.y = 27 + Math.sin(t * 1.3) * 0.2;
+      // it watches you go by, whoever is closer
+      A.copy(at.reduce((p, q) => (q.distanceToSquared(c.g.position) < p.distanceToSquared(c.g.position) ? q : p))).sub(c.g.position); const yaw = clamp(turn(Math.atan2(A.x, A.z) - c.face), -1.1, 1.1), k = 1 - Math.exp(-6 * dt); c.head.rotation.y += (yaw - c.head.rotation.y) * k; c.head.rotation.x = 0.28 + Math.sin(t * 0.7) * 0.05; c.head.rotation.z = Math.sin(t * 0.9) * 0.08; c.head.position.y = 27 + Math.sin(t * 1.3) * 0.2;
       const shoulder = SH.set(-4.6, 17, 3.5); // the free arm, in the cat's own space
       HAND.set(-4.8, 9.5 + Math.sin(t * 2) * 0.2, 8.5);
       if (it) {
@@ -111,8 +111,7 @@ export class LiveView {
     });
   }
 
-  _near(p) { return this.view.cars[this.view.me].p.distanceTo(p); }
-  _thud(p, r) { const d = this._near(p); if (d > 150) return; this.view.audio.play('thud', clamp(1.2 - d / 150, 0.15, 1)); if (d < 45) this.view.cam.kick(0.22); this._puff(p, r, 10); if (this.live.def.kind === 'drop' && this.live.def.what !== 'slice') for (let k = 0; k < 16; k++) { B.set(Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5).multiplyScalar(26); this.view.sparks.emit(p, B, { life: 0.5, size: 0.14, color: this.live.def.what === 'meteor' ? '#7ff0ff' : '#ff9a3a', g: 30, stretch: 0.02 }); } }
+  _thud(p, r) { const d = this.view.near(p); if (d > 150) return; this.view.audio.play('thud', clamp(1.2 - d / 150, 0.15, 1)); for (const s of this.view.seats) if (this.view.cars[s.slot].p.distanceTo(p) < 45) s.cam.kick(0.22); this._puff(p, r, 10); if (this.live.def.kind === 'drop' && this.live.def.what !== 'slice') for (let k = 0; k < 16; k++) { B.set(Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5).multiplyScalar(26); this.view.sparks.emit(p, B, { life: 0.5, size: 0.14, color: this.live.def.what === 'meteor' ? '#7ff0ff' : '#ff9a3a', g: 30, stretch: 0.02 }); } }
   _puff(p, r, n) { const snow = this.live.def.what === 'snowball'; for (let k = 0; k < n; k++) { W.set((Math.random() - 0.5) * r * 1.6, -r * 0.6 + Math.random() * 0.4, (Math.random() - 0.5) * r * 1.6).add(p); B.set(Math.random() - 0.5, 0.4 + Math.random() * 0.4, Math.random() - 0.5).multiplyScalar(9); this.view.dust.emit(W, B, { life: 0.5, size: 0.6, grow: 4, color: snow ? '#ffffff' : this.view.theme.night ? '#8f88a8' : '#ece6da', a: snow ? 0.5 : 0.28, drag: 3 }); } }
   _trail(p) { const ice = this.live.def.what === 'meteor'; B.set(Math.random() - 0.5, Math.random() * 0.6, Math.random() - 0.5).multiplyScalar(5); this.view.sparks.emit(p, B, { life: 0.45, size: 0.3, color: ice ? '#8fe9ff' : Math.random() < 0.5 ? '#ffb13a' : '#ff5a14', g: 2 }); }
   dispose() { this.mat?.dispose(); }

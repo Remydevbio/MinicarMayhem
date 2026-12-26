@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { pass, uniform, uv, vec2, vec3, vec4, float, Fn, Loop, mix, smoothstep, length, luminance } from 'three/tsl';
+import { pass, uniform, uv, vec2, vec3, vec4, float, Fn, Loop, mix, smoothstep, length, luminance, step, convertToTexture } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -23,7 +23,7 @@ export class Engine {
     this.backend = renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2';
     renderer.toneMapping = THREE.NeutralToneMapping;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.uBlur = uniform(0); this.uFade = uniform(1); this.uBloom = uniform(0.35);
+    this.uBlur = uniform(0); this.blurs = [this.uBlur, uniform(0)]; this.uFade = uniform(1); this.uBloom = uniform(0.35);
     this.setQuality(quality);
     addEventListener('resize', () => this.resize()); new ResizeObserver(() => this.resize()).observe(canvas); // iOS reports the window size too early when the phone turns
     return this;
@@ -38,14 +38,27 @@ export class Engine {
     const c = this.renderer.domElement, w = this.w = c.clientWidth || innerWidth, h = this.h = c.clientHeight || innerHeight, ratio = Math.min(devicePixelRatio, this.q.ratio), key = `${w} ${h} ${ratio}`; if (key === this.size) return; this.size = key;
     this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h, false); // the style sheet sets the size on the page
     this.aspect = w / h;
-    if (this.camera) { this.camera.aspect = this.aspect; this.camera.updateProjectionMatrix(); }
+    if (this.camera) this._shape();
   }
-  /** Scene + camera to draw; builds the post chain once per pair. */
-  use(scene, camera) {
-    this.scene = scene; this.camera = camera; camera.aspect = this.aspect; camera.updateProjectionMatrix();
+  _shape() { for (const { camera } of this.halves ?? [this]) { camera.aspect = this.aspect / (this.halves?.length ?? 1); camera.updateProjectionMatrix(); } }
+  /** Scene + camera to draw; builds the post chain once per pair. `halves` puts two pictures side by side: [{ camera, before }]. */
+  use(scene, camera, halves = null) {
+    this.scene = scene; this.camera = camera; this.halves = halves; this.blurs[1].value = 0; this._shape();
     this.pipeline?.dispose?.(); this.pipeline = null;
   }
+  /** Split screen: both halves are drawn on their own, then share one chain, so effects cost no more than for one picture. */
+  _split() {
+    const { post, samples } = this.q, st = uv(), parts = this.halves.map(({ camera, before }, i) => {
+      const p = pass(this.scene, camera, { samples }), { setSize, updateBefore } = p; p.setSize = (w, h) => setSize.call(p, Math.ceil(w / 2), h); p.updateBefore = (f) => { before(); return updateBefore.call(p, f); };
+      const tex = p.getTextureNode(), at = vec2(st.x.mul(2).sub(i), st.y); if (!post) return tex.sample(at).rgb;
+      return Fn(() => { const c = at.sub(vec2(0.5, 0.52)), d = length(c.mul(vec2(0.8, 1))), k = smoothstep(0.16, 0.75, d).mul(this.blurs[i]), sum = vec3(0).toVar(); Loop(7, ({ i: n }) => { sum.addAssign(tex.sample(at.sub(c.mul(k).mul(float(n).div(7)))).rgb); }); return sum.div(7).mul(smoothstep(1.25, 0.35, length(at.sub(0.5)).mul(1.25)).mul(0.28).add(0.72)); })();
+    });
+    const both = mix(parts[0], parts[1], step(0.5, st.x)), pipe = new THREE.RenderPipeline(this.renderer);
+    if (post) { const tex = convertToTexture(vec4(both, 1)), col = tex.rgb.add(bloom(tex, this.uBloom, 0.5, 0.95).rgb).toVar(); pipe.outputNode = vec4(mix(vec3(luminance(col)), col, 1.1).mul(this.uFade), 1); } else pipe.outputNode = vec4(both, 1);
+    this.pipeline = pipe;
+  }
   _build() {
+    if (this.halves) return this._split();
     const p = pass(this.scene, this.camera, { samples: this.q.samples }), tex = p.getTextureNode(), { uBlur, uFade } = this;
     const speed = Fn(() => { // radial smear that leaves the middle of the picture sharp
       const st = uv(), c = st.sub(vec2(0.5, 0.52)), d = length(c.mul(vec2(1.15, 1))), k = smoothstep(0.16, 0.75, d).mul(uBlur), sum = vec3(0).toVar();
@@ -61,7 +74,7 @@ export class Engine {
   }
   render(dt) {
     if (!this.scene) return;
-    if (this.q.post) { if (!this.pipeline) this._build(); this.pipeline.render(); } else this.renderer.render(this.scene, this.camera);
+    if (this.q.post || this.halves) { if (!this.pipeline) this._build(); this.pipeline.render(); } else this.renderer.render(this.scene, this.camera);
     // automatic step-down when a device cannot hold ~45 fps for three seconds
     if (this.auto && dt > 0 && dt < 0.2 && !document.hidden) {
       this.slow = dt > 1 / 45 ? this.slow + dt : Math.max(0, this.slow - dt * 0.6);

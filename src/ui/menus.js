@@ -2,6 +2,7 @@ import { save } from '../save.js';
 import { TRACKS, STUNTS, groupOf } from '../sim/tracks.js';
 import { Builder } from './builder.js';
 import { Carry } from './carry.js';
+import { Duo } from './duo.js';
 import OUTLINES from '../data/outlines.json';
 import { THEMES } from '../data/themes.js';
 import { CHASSIS, UPGRADES, UPGRADE_COST, PAINTS, SLOTS, MEDALS, medalTimes, partPrice, chassis, defaultCar } from '../data/garage.js';
@@ -13,7 +14,7 @@ const LOCK = '<svg viewBox="0 0 40 44"><path d="M10 20v-7a10 10 0 0 1 20 0v7" fi
 /** All menu screens. `app` supplies actions; every control is a real button, so mouse, touch, keys and pads share one path. */
 export class Menus {
   constructor(root, app) {
-    this.root = root; this.app = app; this.stack = []; this.tab = 'car'; this.mode = 'race'; this.builder = new Builder(this); this.carry = new Carry(this); this.carry.watch();
+    this.root = root; this.app = app; this.stack = []; this.tab = 'car'; this.mode = 'race'; this.builder = new Builder(this); this.carry = new Carry(this); this.carry.watch(); this.pair = new Duo(this); this.duo = false;
     root.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const [a, v] = [b.dataset.a, b.dataset.v]; if (!b.dataset.quiet) app.audio.play('ok'); this.act(a, v, b); });
     root.addEventListener('input', (e) => { const k = e.target.dataset?.range; if (k) this.range(k, +e.target.value); const f = e.target.dataset?.field; if (f) { this.builder.field(f, e.target.value); this.carry.field(f, e.target.value); } });
     root.addEventListener('keydown', (e) => { if (e.target.dataset?.field && e.key === 'Enter') { ({ code: () => this.act('codego'), progress: () => this.act('pasteprogress') })[e.target.dataset.field]?.() ?? e.target.blur(); } });
@@ -22,7 +23,7 @@ export class Menus {
   }
   html(h, view, focus = true) {
     const old = document.activeElement?.dataset, key = old?.a ? `[data-a="${old.a}"]${old.v ? `[data-v="${CSS.escape(old.v)}"]` : ''}` : null, sc = this.root.querySelector('.scroll')?.scrollTop;
-    this.root.innerHTML = h; this.view = view; const { showroom } = this.app, stage = { mine: 'tracks', code: 'tracks', files: 'tracks', cups: 'tracks', cup: 'garage', won: 'garage' }[view] ?? view; if (['home', 'garage', 'tracks'].includes(stage)) showroom.view = stage;
+    this.root.innerHTML = h; this.view = view; const { showroom } = this.app, stage = { mine: 'tracks', code: 'tracks', files: 'tracks', cups: 'tracks', cup: 'garage', won: 'garage' }[view] ?? view; if (['home', 'garage', 'tracks', 'duo'].includes(stage)) showroom.view = stage;
     if (this.guest && !['cup', 'won'].includes(view)) { this.guest = false; showroom.setCar(save.look()); }
     if (!focus && sc) this.root.querySelector('.scroll').scrollTop = sc;
     const el = (!focus && key && this.root.querySelector(key)) || this.root.querySelector('[data-first]') || this.root.querySelector('button'); if (this.app.input.source !== 'touch') el?.focus({ preventScroll: !focus, focusVisible: this.app.input.source === 'pad' || undefined });
@@ -32,8 +33,9 @@ export class Menus {
   clear() { this.root.innerHTML = ''; this.view = null; }
 
   home() {
+    this.duo = this.app.input.duo = false; this.app.showroom.pair(null); const two = this.pair.possible;
     this.html(`<section class="home"><h1 class="logo">Minicar<span>Mayhem</span></h1>
-      <button class="btn main" data-a="tracks" data-first>Race</button><div class="row"><button class="btn day" data-a="daily">Daily race${save.daily.won === this.app.daily().key ? '' : '<i class="new"></i>'}</button><button class="btn" data-a="cups">Cups</button></div><div class="row"><button class="btn" data-a="garage">Garage</button><button class="btn" data-a="mine">My tracks</button></div><div class="row"><button class="btn" data-a="settings">Settings</button><button class="btn" data-a="controls">Controls</button></div></section>
+      ${two ? '<div class="row first"><button class="btn main" data-a="tracks" data-first>Race</button><button class="btn two" data-a="duo">2 players</button></div>' : '<button class="btn main" data-a="tracks" data-first>Race</button>'}<div class="row"><button class="btn day" data-a="daily">Daily race${save.daily.won === this.app.daily().key ? '' : '<i class="new"></i>'}</button><button class="btn" data-a="cups">Cups</button></div><div class="row"><button class="btn" data-a="garage">Garage</button><button class="btn" data-a="mine">My tracks</button></div><div class="row"><button class="btn" data-a="settings">Settings</button><button class="btn" data-a="controls">Controls</button></div></section>
       <div class="corner"><span class="chip">${save.coins}</span>${this.carry.corner()}</div>${this.carry.note()}`, 'home');
   }
   daily() {
@@ -75,14 +77,23 @@ export class Menus {
   /** The lap medal of a track, and the time that wins the next one. */
   lapMedal(id) { const n = save.medal(id), next = MEDALS[n]; return { n, disc: n ? `<i class="lm" style="--m:${MEDALS[n - 1][3]}" title="${MEDALS[n - 1][0]} lap"></i>` : '', next: next ? `${next[0]} at ${fmt(medalTimes(save.ref(id))[n])}` : 'All medals won' }; }
   tracks() {
-    const list = this.group ??= groupOf(save.last) ?? TRACKS, fun = list === STUNTS, open = save.open(list), trial = this.mode === 'trial', here = list.some((t) => t.id === save.last) ? save.last : list[open - 1].id;
+    if (this.group === 'own') { if (this.duo && this.builder.ready().length) return this.ownTracks(); this.group = null; } const list = this.group ??= groupOf(save.last) ?? TRACKS, fun = list === STUNTS, open = save.open(list), { duo } = this, trial = !duo && this.mode === 'trial', here = list.some((t) => t.id === save.last) ? save.last : list[open - 1].id;
     const card = (t, i) => {
       const lock = i >= open, th = THEMES[t.theme], o = OUTLINES[t.id], m = trial ? 0 : save.podiums[t.id], lm = this.lapMedal(t.id);
       return `<button class="tcard ${lock ? 'lock' : ''}" style="--c:${th.night ? '#2a1f55' : th.deck}" data-a="${lock ? 'locked' : 'race'}" data-v="${t.id}" ${lock ? 'data-quiet="1"' : ''} ${t.id === here ? 'data-first' : ''} aria-label="${t.name}${lock ? ', locked' : ''}">
         ${lock ? `<span class="pad">${LOCK}</span>` : ''}<div class="map"><span class="disp no">${i + 1}</span>${m ? `<span class="medal m${m}">${m}</span>` : ''}<svg class="mm" viewBox="0 0 100 100"><path d="${o}" fill="none" stroke="#1b1430" stroke-width="6.500" stroke-linecap="round" stroke-linejoin="round"/><path d="${o}" fill="none" stroke="#fff4dc" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
         <div class="txt"><h3>${t.name}</h3><p>${lock ? `Finish top 3 on ${i > open ? `${i - open + 1} new` : 'a new'} ${fun ? 'stunt ' : ''}track${i > open ? 's' : ''} to open` : trial ? lm.next : t.blurb}</p><div class="meta"><span class="pips" aria-label="Difficulty ${t.stars} of 5">${'●'.repeat(t.stars)}<i>${'●'.repeat(5 - t.stars)}</i></span><span>${lm.disc}${save.best[t.id] ? 'Best ' + fmt(save.best[t.id]) : `${th.label}, ${t.laps} laps`}</span></div></div></button>`;
     };
-    this.html(`<section class="tracks ${trial ? 'trial' : ''}"><header class="head two"><button class="btn" data-a="home">Back</button><h2>${trial ? 'Beat the clock' : 'Pick a track'}</h2><div class="seg" role="tablist">${[['all', 'Circuits', !fun], ['fun', 'Stunts', fun]].map(([k, n, on]) => `<button role="tab" aria-selected="${on}" data-a="group" data-v="${k}">${n}${k === 'fun' && !on && !STUNTS.some((t) => save.best[t.id]) ? '<i class="new"></i>' : ''}</button>`).join('')}</div><div class="seg" role="tablist">${[['race', 'Race'], ['trial', 'Time trial']].map(([k, n]) => `<button role="tab" aria-selected="${k === this.mode}" data-a="mode" data-v="${k}">${n}</button>`).join('')}</div><span class="tag">${open} of ${list.length} open</span><button class="btn" data-a="garage">Garage</button><span class="chip">${save.coins}</span></header><div class="rail">${list.map(card).join('')}</div></section>`, 'tracks');
+    this.html(`<section class="tracks ${trial ? 'trial' : ''}"><header class="head two"><button class="btn" data-a="${duo ? 'duo' : 'home'}">Back</button><h2>${trial ? 'Beat the clock' : 'Pick a track'}</h2>${this.groups(fun ? 'fun' : 'all')}${duo ? '<span class="tag">2 players</span>' : `<div class="seg" role="tablist">${[['race', 'Race'], ['trial', 'Time trial']].map(([k, n]) => `<button role="tab" aria-selected="${k === this.mode}" data-a="mode" data-v="${k}">${n}</button>`).join('')}</div>`}<span class="tag">${open} of ${list.length} open</span>${duo ? '' : '<button class="btn" data-a="garage">Garage</button>'}<span class="chip">${save.coins}</span></header><div class="rail">${list.map(card).join('')}</div></section>`, 'tracks');
+    this._rail();
+  }
+  /** Your own tracks as a list to race on with two; the builder has its own shelf. */
+  ownTracks() {
+    const card = ({ t, d }) => `<button class="tcard" style="--c:${THEMES[t.theme].night ? '#2a1f55' : THEMES[t.theme].deck}" data-a="race" data-v="${t.id}" ${t.id === save.last ? 'data-first' : ''}><div class="map"><svg class="mm" viewBox="0 0 100 100"><path d="${d}" fill="none" stroke="#1b1430" stroke-width="6.500" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#fff4dc" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="txt"><h3>${t.name}</h3><div class="meta"><span>${THEMES[t.theme].label}, ${t.laps} lap${t.laps > 1 ? 's' : ''}</span></div></div></button>`;
+    this.html(`<section class="tracks"><header class="head two"><button class="btn" data-a="duo">Back</button><h2>Pick a track</h2>${this.groups('own')}<span class="tag">2 players</span><span class="chip">${save.coins}</span></header><div class="rail">${this.builder.ready().map(card).join('')}</div></section>`, 'tracks'); this._rail();
+  }
+  groups(on) { const own = this.duo && this.builder.ready().length; return `<div class="seg" role="tablist">${[['all', 'Circuits'], ['fun', 'Stunts'], ...(own ? [['own', 'My tracks']] : [])].map(([k, n]) => `<button role="tab" aria-selected="${k === on}" data-a="group" data-v="${k}">${n}${k === 'fun' && k !== on && !STUNTS.some((t) => save.best[t.id]) ? '<i class="new"></i>' : ''}</button>`).join('')}</div>`; }
+  _rail() {
     this.root.querySelector('[data-first]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
     const rail = this.root.querySelector('.rail'); rail.addEventListener('wheel', (e) => { rail.scrollLeft += e.deltaY + e.deltaX; }, { passive: true });
   }
@@ -135,10 +146,10 @@ export class Menus {
   act(a, v, el) {
     const { app } = this, look = (p) => { this.trial = null; save.setLook(p); this.dress(); };
     if (['home', 'tracks', 'tab', 'race', 'cups', 'mine'].includes(a)) this.untry();
-    if (this.builder.act(a, v, el) || this.carry.act(a, v, el)) return;
+    if (this.builder.act(a, v, el) || this.carry.act(a, v, el) || this.pair.act(a, v)) return;
     const F = {
       home: () => this.home(), daily: () => this.daily(), cups: () => this.cups(), cup: () => this.cup(v), cupgo: () => { if (save.cup?.id !== this.cupId || save.cup.over) save.startCup(this.cupId); app.race(cupField(cupById(this.cupId), save.cup.round).trackId, 'cup'); }, drive: () => { save.current = v; save.write(); this.from = 'home'; this.tab = 'car'; this.garage(); }, today: () => app.race(app.daily().trackId, 'daily'), tracks: () => this.tracks(), garage: () => { this.from = this.view; this.garage(); }, settings: () => this.settings('home'), pset: () => this.settings('pause'), controls: () => this.controls(), back: () => this[this.back](),
-      tab: () => { this.tab = v; this.garage(false); this.root.querySelector('.scroll').scrollTop = 0; }, race: () => app.race(v, this.mode), group: () => { this.group = v === 'fun' ? STUNTS : TRACKS; this.tracks(); this.root.querySelector(`[data-a=group][data-v=${v}]`).focus({ preventScroll: true }); }, mode: () => { this.mode = v; this.tracks(); this.root.querySelector(`[data-a=mode][data-v=${v}]`).focus({ preventScroll: true }); }, locked: () => { app.audio.play('deny'); el.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], { duration: 90, iterations: 3 }); },
+      tab: () => { this.tab = v; this.garage(false); this.root.querySelector('.scroll').scrollTop = 0; }, race: () => app.race(v, this.duo ? 'duo' : this.mode), group: () => { this.group = { fun: STUNTS, own: 'own' }[v] ?? TRACKS; this.tracks(); this.root.querySelector(`[data-a=group][data-v=${v}]`).focus({ preventScroll: true }); }, mode: () => { this.mode = v; this.tracks(); this.root.querySelector(`[data-a=mode][data-v=${v}]`).focus({ preventScroll: true }); }, locked: () => { app.audio.play('deny'); el.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], { duration: 90, iterations: 3 }); },
       look: () => { const i = v.indexOf(':'); look({ [v.slice(0, i)]: v.slice(i + 1) }); }, num: () => look({ number: (save.look().number + +v + 100) % 100 }), pick: () => { save.current = v; look({}); },
       try: () => { const [slot, id] = v.split(':'); this.trial = { slot, id }; this.dress(); }, trycar: () => { this.trial = { car: v }; this.dress(); }, untry: () => { this.untry(); this.garage(false); },
       buy: () => { const T = this.trial; if (!(T.car ? save.buyCar(T.car) : save.buyPart(T.slot, T.id))) return this.poor(el); this.trial = null; if (T.slot) save.setLook({ [T.slot]: T.id }); this.dress('cash'); app.audio.play('trickDone'); },
@@ -155,7 +166,7 @@ export class Menus {
   nav(d) {
     if (!this.view) return false; const cur = document.activeElement, all = [...this.root.querySelectorAll('button:not([disabled]),input')].filter((e) => e.offsetParent !== null);
     if (d === 'ok') { if (cur?.tagName === 'BUTTON' && this.root.contains(cur)) { if (this.app.input.source === 'pad') cur.click(); return this.app.input.source === 'pad'; } all[0]?.focus(); return true; }
-    if (d === 'back') { const b = { tracks: 'home', daily: 'home', mine: 'home', build: 'mine', code: 'mine', files: 'mine', cups: 'home', cup: 'cups', won: 'cups', garage: this.from === 'tracks' ? 'tracks' : 'home', settings: 'back', controls: 'back', install: 'carryback', progress: 'carryback', pause: 'resume', results: 'quit' }[this.view]; if (b) { this.app.audio.play('nav'); this.act(b); } return !!b; }
+    if (d === 'back') { const b = { tracks: this.duo ? 'duo' : 'home', duo: 'home', daily: 'home', mine: 'home', build: 'mine', code: 'mine', files: 'mine', cups: 'home', cup: 'cups', won: 'cups', garage: this.from === 'tracks' ? 'tracks' : 'home', settings: 'back', controls: 'back', install: 'carryback', progress: 'carryback', pause: 'resume', results: 'quit' }[this.view]; if (b) { this.app.audio.play('nav'); this.act(b); } return !!b; }
     if (!this.root.contains(cur) || cur === document.body) { (this.root.querySelector('[data-first]') ?? all[0])?.focus(); return true; }
     if (cur.type === 'range' && (d === 'left' || d === 'right')) { cur.value = +cur.value + (d === 'right' ? 1 : -1) * +cur.step * 2; cur.dispatchEvent(new Event('input', { bubbles: true })); return true; }
     const a = cur.getBoundingClientRect(), ax = (a.left + a.right) / 2, ay = (a.top + a.bottom) / 2, h = d === 'left' || d === 'right', sg = d === 'right' || d === 'down' ? 1 : -1; let best = null, bs = 1e9;

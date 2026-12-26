@@ -67,6 +67,15 @@ A new world needs one line in `MOMENTS`, a model in `tools/blender/live.py`, a c
 
 Cars and parts are functions in `tools/blender/cars.py`; running it writes one GLB per car, `parts.glb`, a light set for rivals (`cars_lite.glb`) and the mounting points in `src/data/carSpecs.json`. Then add a line with a price in `src/data/garage.js`. `tests/shop.test.mjs` fails if a model is missing. The full model of a car is only downloaded when that car is shown.
 
+## Split screen
+
+Two `local` entrants make a split screen; the simulation needs no special case.
+
+- `RaceView.seats` has one entry per person: slot, device, camera, display, ghost recorder. Code about "the player" goes through `seatOf(slot)`, `near(point)` or a loop over the seats. An entrant's `seat` decides the side, not the place on the grid.
+- `Engine.use(scene, camera, halves)` draws both halves in passes of their own and puts them through one chain of effects. `RaceView._look(seat)` runs right before each half: it moves the sunlight's shadow along and hides what only that person should not see. Particles, speed lines and the marker over the other car face one camera, so they live on that half's layer.
+- `Input.read(input, device)` reads one device: `left`, `right`, `keys` or `pad<index>`. Without a device it merges everything, as before. `KEYS` says why some keys are never used.
+- `src/ui/duo.js` has the lobby and the results, `src/data/duo.js` the second car and the grid.
+
 ## Multiplayer plan
 
 Already in place:
@@ -75,6 +84,7 @@ Already in place:
 - seeded coins, scenery and AI, so a start message is enough to build the same race everywhere
 - `Race.snapshot()` / `applySnapshot()` (about 32 floats per car) and 5-byte input packets (`src/net/protocol.js`)
 - a `Transport` interface with a loopback implementation; `RaceView` accepts a transport and `remote` entrants
+- several people in one race, with results for each (split screen)
 
 Still to do:
 
