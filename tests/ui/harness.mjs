@@ -9,19 +9,21 @@ import path from 'node:path';
 export const KEY = 'minicar-mayhem-v1', CHROME = process.env.CHROME;
 export const PHONE = { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true };
 let server, webgl, webgpu, url, outDir;
-export async function setup() {
+/** `base` serves the game from a folder instead of the top of the site. */
+export async function setup({ base = '/' } = {}) {
   outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'minicar-ui-')); // test files run side by side, each with its own build
-  await build({ logLevel: 'error', build: { outDir, emptyOutDir: true } }); server = await preview({ logLevel: 'error', build: { outDir }, preview: { port: 5300 + (process.pid % 600), host: '127.0.0.1' } }); url = server.resolvedUrls.local[0];
+  await build({ logLevel: 'error', build: { outDir, emptyOutDir: true } }); server = await preview({ base, logLevel: 'error', build: { outDir }, preview: { port: 5300 + (process.pid % 600), host: '127.0.0.1' } }); url = server.resolvedUrls.local[0];
   webgl = await chromium.launch({ executablePath: CHROME, headless: true, args: ['--use-angle=vulkan', '--ignore-gpu-blocklist', '--disable-features=WebGPU'] });
 }
 export async function teardown() { await webgl?.close(); await webgpu?.close(); await server?.close(); if (outDir) fs.rmSync(outDir, { recursive: true, force: true }); }
 
-/** Opens the game. `save` seeds the browser's storage, `query` adds url options, `gpu` asks for WebGPU. */
-export async function open({ save, query = 'q=low', phone = false, gpu = false } = {}) {
+/** Opens the game. `save` seeds the browser's storage, `query` adds url options, `gpu` asks for WebGPU, `watch` gets the page before it loads. */
+export async function open({ save, query = 'q=low', phone = false, gpu = false, watch } = {}) {
   if (gpu) webgpu ??= await chromium.launch({ executablePath: CHROME, headless: true, args: ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-angle=vulkan', '--disable-vulkan-surface', '--ignore-gpu-blocklist'] });
   const c = await (gpu ? webgpu : webgl).newContext(phone ? PHONE : { viewport: { width: 1280, height: 720 } }), p = await c.newPage(), errors = [];
   p.on('pageerror', (e) => errors.push(e.stack.slice(0, 400))); p.on('console', (m) => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) errors.push(m.text().slice(0, 300)); });
   p.on('response', (r) => { if (r.status() >= 400 && !r.url().includes('favicon')) errors.push(`${r.status()} ${r.url().split('/').at(-1)}`); });
+  watch?.(p);
   if (save) await p.addInitScript(([k, s]) => { if (!sessionStorage.seeded) { sessionStorage.seeded = 1; localStorage[k] = s; } }, [KEY, JSON.stringify(save)]);
   const g = {
     p, c, errors,
