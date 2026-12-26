@@ -34,13 +34,13 @@ export class Showroom {
     const el = this.engine.renderer.domElement, held = new Map(), span = () => { const [a, b] = [...held.values()]; return Math.hypot(a.x - b.x, a.y - b.y); }; let moved = 0, gap = 0; const on = () => this.building && this.engine.scene === this.scene;
     el.addEventListener('pointerdown', (e) => { if (!on()) return; held.set(e.pointerId, { x: e.clientX, y: e.clientY }); el.setPointerCapture?.(e.pointerId); if (held.size === 1) moved = 0; else { moved = 99; gap = span(); } });
     el.addEventListener('pointermove', (e) => { const h = held.get(e.pointerId), v = this.look3; if (!h || !on()) return; const dx = e.clientX - h.x, dy = e.clientY - h.y; h.x = e.clientX; h.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy); v.rest = 4; if (held.size > 1) { const g = span(); this.zoom(g / (gap || g)); gap = g; } else if (moved > 6) { v.a -= dx * 0.008; v.tilt = Math.min(1.45, Math.max(0.25, v.tilt + dy * 0.006)); } });
-    const up = (e) => { if (!held.delete(e.pointerId) || e.type !== 'pointerup' || moved > 8 || !on()) return; const p = new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2), ray = new THREE.Raycaster(); ray.setFromCamera(p, this.cam); const hit = this.model.pick(ray); if (hit !== null) this.ontap?.(hit); };
+    const up = (e) => { if (!held.delete(e.pointerId) || e.type !== 'pointerup' || moved > 8 || !on()) return; const p = new THREE.Vector2((e.clientX / this.engine.w) * 2 - 1, 1 - (e.clientY / this.engine.h) * 2), ray = new THREE.Raycaster(); ray.setFromCamera(p, this.cam); const hit = this.model.pick(ray); if (hit !== null) this.ontap?.(hit); };
     for (const t of ['pointerup', 'pointercancel']) el.addEventListener(t, up); el.addEventListener('wheel', (e) => { if (on()) this.zoom(Math.exp(-e.deltaY * 0.0012)); }, { passive: true });
   }
   zoom(k) { const v = this.look3; v.zoom = Math.min(3, Math.max(0.8, v.zoom * k)); v.rest = 4; }
   _table(dt) {
     const v = this.look3, { cam } = this; v.rest = Math.max(0, v.rest - dt); if (!v.rest) v.a += dt * 0.12; const k = Math.min(1, dt * 6), d = 27 / v.zoom / Math.min(1, Math.max(0.55, cam.aspect / 1.75)); this.off += (-0.21 - this.off) * k;
-    this.pos.lerp(V.set(Math.sin(v.a) * Math.cos(v.tilt), Math.sin(v.tilt), Math.cos(v.a) * Math.cos(v.tilt)).multiplyScalar(d), k); cam.position.copy(this.pos); cam.lookAt(0, 0.7, 0); cam.setViewOffset(innerWidth, innerHeight, -this.off * innerWidth, innerHeight * 0.13, innerWidth, innerHeight); this.scene.fog.near = 60; this.scene.fog.far = 120; this.model.update(dt);
+    this.pos.lerp(V.set(Math.sin(v.a) * Math.cos(v.tilt), Math.sin(v.tilt), Math.cos(v.a) * Math.cos(v.tilt)).multiplyScalar(d), k); cam.position.copy(this.pos); cam.lookAt(0, 0.7, 0); const { w, h } = this.engine; cam.setViewOffset(w, h, -this.off * w, h * 0.13, w, h); this.scene.fog.near = 60; this.scene.fog.far = 120; this.model.update(dt);
   }
   pop() { this.car?.land(16); }
   show() { this.engine.use(this.scene, this.cam); }
@@ -51,7 +51,7 @@ export class Showroom {
     // shift the picture so the car sits in the free part of the screen
     const T = { home: [0.17, 10.5, 2.9], garage: [-0.2, 9.6, 2.7], tracks: [0, 13, 4.2], other: [0, 13, 4] }[this.view] ?? [0, 13, 4], k = Math.min(1, dt * 5), wide = Math.min(1, this.cam.aspect / 1.6);
     this.off += (T[0] - this.off) * k; this.pos.lerp(V.set(T[1] * 0.35, T[2], T[1]), k); const big = 1 + Math.max(0, tune(this.look?.chassis).len - 4.6) * 0.1; this.cam.position.copy(this.pos).multiplyScalar(big / Math.max(0.55, wide)); this.cam.lookAt(0, 0.95, 0);
-    const w = innerWidth, h = innerHeight; this.cam.setViewOffset(w, h, -this.off * w, 0, w, h);
+    const { w, h } = this.engine; this.cam.setViewOffset(w, h, -this.off * w, 0, w, h);
   }
 }
 const V = new THREE.Vector3();

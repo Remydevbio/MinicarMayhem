@@ -55,6 +55,14 @@ A home-made track is data: `{ id, name, theme, laps, pieces }`, each piece a let
 
 A new world needs one line in `MOMENTS`, a model in `tools/blender/live.py`, a call in `src/audio/audio.js` under the same name and a word in `HIT` (`src/game/raceView.js`).
 
+## Installed game, phones and progress codes
+
+- `src/ui/device.js` is the only place that asks what the browser can do: full screen, install, installed already, iPhone or not, shown inside another page.
+- `public/sw.js` keeps files for a start without a connection. The network comes first for everything except files with a hash in their name, so an old version is never played while there is a connection. The page tells it which files it uses; scripts of older versions are dropped then. It is registered in builds only, not in `npm run dev`.
+- `src/data/progress.js` packs a save into one line (`MMP1.<data>.<check>`) and checks everything that comes in against what the game knows. A new field in the save has to be added to `cleanProgress`, or it does not travel. `src/ui/carry.js` has the screens.
+- The engine takes its size from the canvas, not from the window: iOS reports old window sizes for a moment when the phone turns.
+- `tests/ui/ios.test.mjs` opens every screen in five iPhone sizes and lists what is cut off, covered or too small for a thumb (`tests/ui/fit.mjs`). A new screen belongs in its list. This is Chrome dressed up as an iPhone, so look at big changes on a real one, too.
+
 ## Adding a car or part
 
 Cars and parts are functions in `tools/blender/cars.py`; running it writes one GLB per car, `parts.glb`, a light set for rivals (`cars_lite.glb`) and the mounting points in `src/data/carSpecs.json`. Then add a line with a price in `src/data/garage.js`. `tests/shop.test.mjs` fails if a model is missing. The full model of a car is only downloaded when that car is shown.

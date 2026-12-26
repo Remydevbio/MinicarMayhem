@@ -1,0 +1,26 @@
+// Carrying progress to the installed game: nothing is lost on the way, and nothing strange gets in.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+const store = {}; globalThis.localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } }; globalThis.matchMedia ??= () => ({ matches: false });
+const { cleanProgress, describe, packProgress, unpackProgress } = await import('../src/data/progress.js'), { save } = await import('../src/save.js'), { defaultCar, CHASSIS } = await import('../src/data/garage.js'), { ALL_TRACKS } = await import('../src/sim/tracks.js'), { CUPS } = await import('../src/data/cups.js');
+const paid = CHASSIS.find((c) => c.price).id, prize = CHASSIS.find((c) => c.prize).id;
+const FULL = { coins: 4321, podiums: { 'bedroom-blitz': 1, 'own-2': 3 }, best: { 'bedroom-blitz': 26.98, 'own-2': 41.5 }, medalPaid: { 'bedroom-blitz': 3 }, last: 'own-2', owned: ['bolt', 'comet', 'bubble', paid, prize], current: paid, parts: ['engine:v8', 'spoiler:swan'], cars: { [paid]: { ...defaultCar(paid), paint: '#123abc', glow: '#ff00ff', number: 42 } }, tuned: {}, perfect: 7, daily: { key: '2026-12-26', place: 2, won: '2026-12-26', streak: 4 }, cup: { id: CUPS[0].id, round: 2, points: { You: 18, Pixel: 12 }, places: [1, 2] }, cups: { [CUPS[0].id]: { paid: true, boss: true } }, own: [{ id: 'own-2', name: 'Été à la plage', theme: 'beach', laps: 2, pieces: [['S', 1, 1, 0], ['T', 1, 3, 1, 1, 0]], ref: 41 }], ownNext: 3 };
+
+test('everything earned arrives', () => {
+  const p = unpackProgress(packProgress(FULL)); for (const k of ['coins', 'podiums', 'best', 'medalPaid', 'last', 'current', 'perfect', 'daily', 'cup', 'cups', 'ownNext']) assert.deepEqual(p[k], FULL[k], k);
+  assert.deepEqual([...p.owned].sort(), [...FULL.owned].sort()); assert.equal(p.cars[paid].paint, '#123abc'); assert.equal(p.cars[paid].glow, '#ff00ff'); assert.equal(p.cars[paid].number, 42); assert.equal(p.own[0].name, 'Été à la plage'); assert.deepEqual(p.own[0].pieces, FULL.own[0].pieces); assert.deepEqual(unpackProgress(packProgress(p)), p, 'a second trip changes nothing');
+});
+test('the code is found inside a message and across broken lines', () => { const c = packProgress(FULL); assert.ok(unpackProgress(`Here you go: ${c} have fun`)); assert.ok(unpackProgress(c.replace(/(.{70})/g, '$1\n'))); });
+test('a damaged code is refused', () => {
+  const c = packProgress(FULL); for (const bad of ['', 'hello', 'MMP1.', c.slice(0, -1), c.slice(0, c.length / 2), c.replace('MMP1', 'MMP2'), `${c}x`, c.slice(0, 40) + (c[40] === 'A' ? 'B' : 'A') + c.slice(41)]) assert.equal(unpackProgress(bad), null, bad.slice(0, 30));
+});
+test('only things the game knows get in', () => {
+  const p = cleanProgress({ coins: 1e12, podiums: { 'bedroom-blitz': 9, nowhere: 1, __proto__: { x: 1 } }, best: { 'bedroom-blitz': -3, 'garden-gale': '1' }, owned: ['tank', '<img>'], current: 'tank', last: 'moonbase', parts: ['engine:nuclear', 7], cars: { tank: {}, bolt: { paint: '"><img src=x onerror=alert(1)>', number: '7<b>', ride: 99, spoiler: 'x' } }, tuned: { warp: 3 }, daily: { key: '<b>', place: 99 }, cup: { id: 'nope', places: [] }, cups: { nope: { boss: true } }, own: [{ id: 'own-<b>', name: 'x' }, { id: 'own-4', name: '<script>', pieces: [['?', 1]] }], settings: { quality: '<b>' }, evil: 1 });
+  assert.equal(p.coins, 0); assert.deepEqual(p.podiums, {}); assert.deepEqual(p.best, {}); assert.ok(p.owned.every((c) => CHASSIS.some((x) => x.id === c))); assert.ok(p.owned.includes(p.current)); assert.equal(p.last, ALL_TRACKS[0].id); assert.deepEqual(p.parts, []); assert.deepEqual(Object.keys(p.cars), ['bolt']); assert.deepEqual(p.cars.bolt, { ...defaultCar('bolt'), spoiler: 'none' }); assert.deepEqual(p.tuned, {}); assert.equal(p.cup, null); assert.deepEqual(p.cups, {}); assert.deepEqual(p.own.map((t) => t.id), ['own-4']); assert.equal(p.ownNext, 5); assert.ok(!('settings' in p) && !('evil' in p)); assert.doesNotMatch(JSON.stringify(p), /[<>]/);
+  for (const v of [null, 3, 'x', undefined]) assert.equal(cleanProgress(v), null);
+});
+test('taking it over replaces progress and keeps the settings of the device', () => {
+  assert.equal(save.blank, true); save.settings.quality = 'low'; save.settings.music = 0.1; assert.equal(save.adopt(null), false); assert.equal(save.blank, true); assert.equal(save.adopt(FULL), true); assert.equal(save.blank, false); assert.equal(save.coins, 4321); assert.equal(save.settings.quality, 'low'); assert.equal(save.settings.music, 0.1); assert.equal(save.look().paint, '#123abc');
+  assert.equal(JSON.parse(store['minicar-mayhem-v1']).coins, 4321); store['minicar-ghost-own-2'] = store['minicar-ghost-bedroom-blitz'] = 'x'; save.adopt(FULL); assert.ok(store['minicar-ghost-own-2'], 'same track, same ghost'); save.adopt({ coins: 5 }); assert.ok(!store['minicar-ghost-own-2'] && store['minicar-ghost-bedroom-blitz'], 'only ghosts of tracks that went are dropped'); assert.equal(save.coins, 5); assert.deepEqual(save.podiums, {}); assert.deepEqual(save.own, []);
+});
+test('it is told in words', () => { assert.equal(describe(cleanProgress(FULL)), '4321 coins, 5 cars, 2 podiums and 1 track of your own'); assert.equal(describe(cleanProgress({ coins: 1 })), '1 coin, 3 cars and 0 podiums'); });

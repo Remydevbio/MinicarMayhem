@@ -3,6 +3,7 @@ import { defaultCar, fixLook, CHASSIS, UPGRADES, partPrice, chassis, prize, FIRS
 import { dayNumber, dailyBonus } from './sim/daily.js';
 import { CUPS, POINTS, cupTable, newCup, scoreCup } from './data/cups.js';
 import { MAX_OWN, cleanOwn, encode } from './data/own.js';
+import { cleanProgress } from './data/progress.js';
 import REFS from './data/medals.json' with { type: 'json' };
 const KEY = 'minicar-mayhem-v1', GHOST = 'minicar-ghost-';
 const fresh = () => ({
@@ -20,6 +21,13 @@ export class Save {
   }
   write() { try { localStorage.setItem(KEY, JSON.stringify({ ...this })); } catch { /* as above */ } }
   reset() { const ids = [...TRACKS, ...STUNTS, ...this.own]; Object.assign(this, fresh()); this.write(); try { for (const t of ids) localStorage.removeItem(GHOST + t.id); } catch { /* as above */ } }
+  /** Nothing earned or built yet. */
+  get blank() { return !this.coins && !this.own.length && !Object.keys(this.podiums).length && !Object.keys(this.best).length; }
+  /** Puts a progress from another device in place of this one. Settings belong to the device and stay. */
+  adopt(d) { const c = cleanProgress(d); if (!c) return false;
+    const gone = this.own.filter((t) => !c.own.some((n) => n.id === t.id && encode(n) === encode(t))); Object.assign(this, fresh(), c, { settings: this.settings }); this.write();
+    try { for (const t of gone) localStorage.removeItem(GHOST + t.id); } catch { /* as above */ } return true; // a ghost must not drive on another track
+  }
   look(id = this.current) { return { ...defaultCar(id), ...this.cars[id], chassis: id }; }
   setLook(patch) { this.cars[this.current] = { ...this.look(), ...patch }; this.write(); }
   lv() { return this.tuned; }
