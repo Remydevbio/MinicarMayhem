@@ -1,6 +1,7 @@
 import { save } from '../save.js';
 import { isTouch } from '../render/engine.js';
 import { Stick } from './stick.js';
+import { Pair } from './pair.js';
 const dead = (x, d = 0.14) => (Math.abs(x) < d ? 0 : (x - Math.sign(x) * d) / (1 - d));
 /** The keys of a player: the whole keyboard, or one half when two share it. Never Ctrl (Ctrl+W closes the tab) and never both Shift keys (Windows loses track of them). */
 export const KEYS = {
@@ -36,17 +37,22 @@ export class Input {
       el.addEventListener('pointerdown', set(1)); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, set(0)); el.addEventListener('contextmenu', (e) => e.preventDefault());
     };
     root.querySelectorAll('[data-touch]').forEach(on);
-    // the left half of the screen is one zone; the stick shows where the thumb landed, and waits in its corner otherwise
-    const zone = root.querySelector('[data-steer]'), ring = zone.querySelector('.stick'), knob = ring.firstElementChild, k = this.stick = new Stick();
+    // Steering has two shapes in one zone: a stick that is born under the thumb, or two buttons. Settings decide.
+    const zone = root.querySelector('[data-steer]'), ring = zone.querySelector('.stick'), knob = ring.firstElementChild, [l, r] = zone.querySelectorAll('.tb'), k = this.stick = new Stick(), pair = new Pair(); let tool = k;
     const size = () => { k.reach = Math.round(Math.min(64, Math.max(44, Math.min(innerWidth, innerHeight) * 0.14))); ring.style.setProperty('--r', `${k.reach}px`); }; size(); addEventListener('resize', size);
     const show = () => {
-      this.touch.steer = k.value; ring.classList.toggle('on', k.held); if (!k.held) { ring.style.translate = knob.style.translate = ''; return; }
+      const v = this.touch.steer = tool.value; l.classList.toggle('on', tool === pair && v < 0); r.classList.toggle('on', tool === pair && v > 0);
+      ring.classList.toggle('on', k.held); if (!k.held) { ring.style.translate = knob.style.translate = ''; return; }
       const z = zone.getBoundingClientRect(); ring.style.translate = `${k.x - z.left}px ${k.y - z.top}px`; knob.style.translate = `${Math.max(-k.reach, Math.min(k.reach, k.tx - k.x))}px ${(k.ty - k.y) * 0.35}px`;
     };
-    zone.addEventListener('pointerdown', (e) => { e.preventDefault(); this.source = 'touch'; if (!k.down(e.pointerId, e.clientX, e.clientY)) return; zone.setPointerCapture?.(e.pointerId); navigator.vibrate?.(6); show(); });
-    zone.addEventListener('pointermove', (e) => { if (k.move(e.pointerId, e.clientX, e.clientY)) show(); });
-    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(t, (e) => { if (k.up(e.pointerId)) show(); });
-    this.release = () => { k.up(); show(); }; addEventListener('blur', this.release); zone.addEventListener('contextmenu', (e) => e.preventDefault());
+    zone.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); this.source = 'touch'; if (tool === pair) pair.over(l.getBoundingClientRect(), r.getBoundingClientRect());
+      if (!tool.down(e.pointerId, e.clientX, e.clientY, e.width)) return; zone.setPointerCapture?.(e.pointerId); navigator.vibrate?.(6); show();
+    });
+    zone.addEventListener('pointermove', (e) => { if (tool.move(e.pointerId, e.clientX, e.clientY, e.width)) show(); });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(t, (e) => { if (tool.up(e.pointerId)) show(); });
+    this.release = () => { k.up(); pair.up(); show(); }; addEventListener('blur', this.release); zone.addEventListener('contextmenu', (e) => e.preventDefault());
+    this.steerWith = (kind) => { this.release(); tool = kind === 'buttons' ? pair : k; zone.classList.toggle('pads', tool === pair); }; this.steerWith(save.settings.steer);
   }
   /** The name of a key as printed on this keyboard, if the browser knows. */
   key(code) { return { ShiftLeft: 'Left Shift', Space: 'Space', Enter: 'Enter', ArrowUp: '↑', ArrowLeft: '←', ArrowDown: '↓', ArrowRight: '→' }[code] ?? this.layout?.get(code)?.toUpperCase() ?? { Slash: '/' }[code] ?? code.replace('Key', ''); }

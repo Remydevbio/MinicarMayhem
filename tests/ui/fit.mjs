@@ -1,5 +1,6 @@
 /** Runs in the page: every control and text that is cut off, hidden by the notch, too small for a thumb, or under another one. */
 export function audit() {
+  for (const a of document.getAnimations()) if (Number.isFinite(a.effect?.getComputedTiming().endTime)) a.finish(); // everything is measured where it comes to rest
   const n = (v) => parseFloat(v) || 0, d = document.createElement('div'); d.style.cssText = 'position:fixed;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'; document.body.append(d);
   const q = getComputedStyle(d), L = n(q.paddingLeft), R = innerWidth - n(q.paddingRight), T = n(q.paddingTop), B = innerHeight - n(q.paddingBottom) / 2; d.remove();
   const out = new Set(), name = (e) => (e.getAttribute('aria-label') || e.textContent || e.className).trim().replace(/\s+/g, ' ').slice(0, 26), at = (r) => [r.left, r.top, r.right, r.bottom].map(Math.round).join(' ');

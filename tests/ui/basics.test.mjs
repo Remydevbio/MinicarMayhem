@@ -49,6 +49,17 @@ describe('the game in a browser', { concurrency: 4, skip }, () => {
     await g.press('.pz'); await g.view('pause'); await g.done();
   });
 
+  it('touch: buttons instead of the stick, chosen in the pause menu, kept, and changed back in the settings', async () => {
+    const g = await open({ phone: true }); await g.race('bedroom-blitz'); const cdp = await g.c.newCDPSession(g.p), box = (sel, i = 0) => g.p.locator(sel).nth(i).boundingBox();
+    const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, r = 32], id) => ({ x: Math.max(1, x), y: Math.min(389, y), radiusX: r, radiusY: r * 1.25, id })) }), steer = () => g.p.evaluate(async () => { for (let i = 0; i < 2; i++) await new Promise((r) => requestAnimationFrame(r)); return game.input.read({}).steer; });
+    const stick = () => g.p.locator('.stick').evaluate((e) => getComputedStyle(e).display !== 'none'); assert.equal(await stick(), true, 'the stick is the first choice'); assert.equal(await g.p.locator('.pair .tb').first().isVisible(), false);
+    await g.press('.pz'); await g.view('pause'); assert.equal(await g.p.locator('.opt.on').textContent(), 'Stick'); await g.press('[data-v="steer:buttons"]'); await g.view('pause'); assert.equal(await g.p.locator('.opt.on').textContent(), 'Buttons'); await g.press('[data-a=resume]'); assert.equal(await stick(), false);
+    let wrong = 0; for (const side of [0, 1]) { const b = await box('.pair .tb', side); for (const [ox, oy, r] of [[0, 0, 12], [-12, 8, 32]]) for (let j = 0; j < 3; j++) for (let i = 0; i < 7; i++) { await touch('touchStart', [[b.x + b.width * (0.05 + 0.15 * i) + ox, b.y + b.height * (0.2 + 0.3 * j) + oy, r]]); const s = await g.p.evaluate(() => game.input.read({}).steer); await touch('touchEnd', []); if (side ? s <= 0 : s >= 0) wrong++; } }
+    assert.equal(wrong, 0, `${wrong} presses steered the wrong way`); assert.equal(await steer(), 0); const [l, r] = [await box('.pair .tb', 0), await box('.pair .tb', 1)], mid = (b) => [b.x + b.width / 2, b.y + b.height / 2];
+    await touch('touchStart', [mid(l)]); assert.ok(await steer() < -0.6); await touch('touchMove', [mid(r)]); assert.ok(await steer() > 0.6, 'sliding across changes sides'); await g.p.evaluate(() => game.pause(true)); assert.equal(await steer(), 0, 'a pause lets go'); await touch('touchEnd', []);
+    await g.press('[data-a=quit]'); await g.view('tracks'); await g.reload(); assert.equal((await g.saved()).settings.steer, 'buttons'); assert.equal(await g.p.locator('.steer.pads').count(), 1, 'kept'); await g.press('[data-a=controls]'); assert.match(await g.p.locator('table').innerText(), /Arrow buttons/); await g.press('[data-a=back]');
+    await g.press('[data-a=settings]'); await g.press('[data-v="steer:stick"]'); await g.press('[data-a=back]'); assert.equal((await g.saved()).settings.steer, 'stick'); assert.equal(await g.p.locator('.steer.pads').count(), 0); await g.race('bedroom-blitz'); assert.equal(await stick(), true); await touch('touchStart', [[150, 250]]); await touch('touchMove', [[230, 250]]); assert.equal(await steer(), 1); await touch('touchEnd', []); await g.done();
+  });
   it('a finished race pays out, saves, opens the next track and leads on', async () => {
     const g = await open(); await g.race('bedroom-blitz'); await g.finish(); const s = await g.saved(), place = (await g.me()).place;
     assert.ok(s.coins > 0); assert.ok(s.best['bedroom-blitz'] > 15); assert.equal(s.podiums['bedroom-blitz'], place); assert.ok(place <= 3, `the computer driver came ${place}`);

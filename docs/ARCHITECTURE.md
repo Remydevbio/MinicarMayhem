@@ -88,7 +88,7 @@ Cars and parts are functions in `tools/blender/cars.py`; running it writes one G
 
 ## Steering by touch
 
-`src/input/stick.js` is the stick without any page around it: it is born under the thumb, steers more the further the thumb goes, and comes along past its end. `input.js` gives it the left half of the screen and draws the ring.
+`src/input/stick.js` is the stick without any page around it: it is born under the thumb, steers more the further the thumb goes, and comes along past its end. `src/input/pair.js` is the other choice, two buttons in one zone, with the split where a thick thumb expects it. Both answer to `down`, `move`, `up` and `value`; `input.steerWith('stick' | 'buttons')` swaps them, from the setting `steer`.
 
 ## Split screen
 
