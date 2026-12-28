@@ -1,14 +1,15 @@
 import * as THREE from 'three/webgpu';
 import { attribute, float, vec3, vec4, mix, smoothstep, step, positionWorld, cameraPosition, length, color, texture, normalMap, uv, positionWorldDirection, floor, fract, dot, sin, pow, max, time, positionLocal, fog, rangeFogFactor, sub, mod, instanceIndex } from 'three/tsl';
 import { loadHDR, loadGLB, loadTex } from './engine.js';
+import { SHADE } from './carModel.js';
 import { rng, hash } from '../sim/rng.js';
 import { F_GAP } from '../sim/trackBuilder.js';
 
 /** Props carry their surface in vertex alpha: 1 plastic, .8 rough, .6 metal, .3 glow. */
-export function propMaterial() {
+export function propMaterial(coat = true) {
   const m = new THREE.MeshPhysicalNodeMaterial({ vertexColors: false }), c = attribute('color', 'vec4'), a = c.a;
   const glow = step(a, 0.45), metal = step(0.45, a).mul(step(a, 0.7)), rough = step(0.7, a).mul(step(a, 0.9));
-  m.colorNode = vec4(c.rgb, 1); m.roughnessNode = float(0.32).add(rough.mul(0.5)).sub(metal.mul(0.12)); m.metalnessNode = metal; m.emissiveNode = c.rgb.mul(glow).mul(2.2); m.clearcoat = 0.35;
+  m.colorNode = vec4(c.rgb, 1); m.roughnessNode = float(0.32).add(rough.mul(0.5)).sub(metal.mul(0.12)); m.metalnessNode = metal; m.emissiveNode = c.rgb.mul(glow).mul(2.2); m.clearcoat = coat ? 0.35 : 0;
   return m;
 }
 
@@ -54,7 +55,7 @@ export async function buildWorld(scene, theme, engine) {
   scene.add(sun, sun.target);
   const setShadow = () => {
     const s = engine.q.shadow; sun.castShadow = s > 0; if (!s) return;
-    sun.shadow.mapSize.set(s, s); const c = sun.shadow.camera; c.left = c.bottom = -95; c.right = c.top = 95; c.near = 1; c.far = 420; c.updateProjectionMatrix(); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.12; sun.shadow.radius = 3;
+    sun.shadow.mapSize.set(s, s); const c = sun.shadow.camera; c.left = c.bottom = -95; c.right = c.top = 95; c.near = 1; c.far = 420; c.updateProjectionMatrix(); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.12; sun.shadow.radius = 3; c.layers.enable(SHADE);
   };
   setShadow();
   const right = new THREE.Vector3(0, 1, 0).cross(dir).normalize(), up = dir.clone().cross(right), t = new THREE.Vector3();
@@ -77,12 +78,34 @@ function flakes(a, count) {
   const s = new THREE.Sprite(m); s.count = Math.round(count); s.frustumCulled = false; s.renderOrder = 5; return s;
 }
 
+/**
+ * All toys of one kind are one draw. Before each picture only those are put in it that a player can see, or that are near
+ * enough to throw a shadow into view. Behind you is most of the room.
+ */
+export class Toys {
+  constructor() { this.kinds = []; this.views = []; this.m = new THREE.Matrix4(); }
+  add(mesh, reach = SHADOW) {
+    const g = mesh.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const n = mesh.count, balls = [];
+    for (let i = 0; i < n; i++) { mesh.getMatrixAt(i, this.m); balls.push(g.boundingSphere.clone().applyMatrix4(this.m)); }
+    mesh.frustumCulled = false; this.kinds.push({ mesh, balls, reach, all: mesh.instanceMatrix.array.slice(), on: Array(n).fill(true) });
+  }
+  /** `eyes` are the cameras, `spots` the players' cars. */
+  cull(eyes, spots) {
+    const views = eyes.map((c, i) => { c.updateMatrixWorld(); return (this.views[i] ??= new THREE.Frustum()).setFromProjectionMatrix(this.m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse), c.coordinateSystem, c.reversedDepth); });
+    for (const k of this.kinds) {
+      let changed = false; k.balls.forEach((b, i) => { const on = views.some((v) => v.intersectsSphere(b)) || spots.some((p) => Math.hypot(p.x - b.center.x, p.z - b.center.z) < k.reach + b.radius); if (on !== k.on[i]) { k.on[i] = on; changed = true; } });
+      if (!changed) continue; let n = 0; const to = k.mesh.instanceMatrix; k.on.forEach((on, i) => { if (on) to.array.set(k.all.subarray(i * 16, i * 16 + 16), 16 * n++); }); k.mesh.count = n; k.mesh.visible = n > 0; to.needsUpdate = true;
+    }
+  }
+}
+const SHADOW = 80;
+
 /** Scatters props around (never on) the ribbon. Seeded, so a track always looks the same. */
-export async function scatter(scene, track, theme, seed, density, keep = []) {
+export async function scatter(scene, track, theme, seed, density, keep = [], coat = true) {
   const r = rng(hash(seed)), glb = await loadGLB('props'), geo = {}; glb.scene.traverse((o) => { if (o.isMesh) geo[o.name] = o.geometry; });
   const { n, pos, hw } = track; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
   for (let i = 0; i < n; i++) { x0 = Math.min(x0, pos[i * 3]); x1 = Math.max(x1, pos[i * 3]); z0 = Math.min(z0, pos[i * 3 + 2]); z1 = Math.max(z1, pos[i * 3 + 2]); }
-  const placed = [...keep], bins = {}, total = theme.props.reduce((a, p) => a + p[1], 0), mat = propMaterial();
+  const placed = [...keep], bins = {}, total = theme.props.reduce((a, p) => a + p[1], 0), mat = propMaterial(coat);
   const free = (x, z, rad, h) => {
     for (let i = 0; i < n; i += 2) { const o = i * 3, q = Math.hypot(pos[o] - x, pos[o + 2] - z); if (q < hw[i] + rad + 2.5 && (pos[o + 1] < h + 9 || track.flags[i] & F_GAP)) return false; }
     return placed.every((p) => Math.hypot(p[0] - x, p[1] - z) > p[2] + rad);
@@ -100,12 +123,12 @@ export async function scatter(scene, track, theme, seed, density, keep = []) {
     placed.push([x, z, rad, h]); k++;
     (bins[p[0]] ??= []).push(new THREE.Matrix4().compose(new THREE.Vector3(x, -0.05, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * 6.283), new THREE.Vector3(sc, sc, sc)));
   }
-  const add = (g, list, shadow, m = mat) => { const q = new THREE.InstancedMesh(g, m, list.length); list.forEach((a, i) => q.setMatrixAt(i, a)); q.castShadow = shadow; q.receiveShadow = true; q.computeBoundingSphere(); scene.add(q); return q; };
+  const toys = new Toys(), add = (g, list, shadow, m = mat) => { const q = new THREE.InstancedMesh(g, m, list.length); list.forEach((a, i) => q.setMatrixAt(i, a)); q.castShadow = shadow; q.receiveShadow = true; scene.add(q); toys.add(q, shadow ? SHADOW : 0); };
   for (const [k, l] of Object.entries(bins)) add(geo[k], l, true);
   if (theme.grass) {
     const list = []; for (let k = 0; k < theme.grass * density; k++) { const i = Math.floor(r() * n), o = i * 3, s = (r() < 0.5 ? -1 : 1) * (3 + r() * 55), x = pos[o] - track.T[o + 2] * s, z = pos[o + 2] + track.T[o] * s; if (free(x, z, 4, 14)) { const sc = 0.6 + r() * 0.9; list.push(new THREE.Matrix4().compose(new THREE.Vector3(x, -0.1, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * 6.28), new THREE.Vector3(sc, sc, sc))); } }
-    const gm = propMaterial(); gm.side = THREE.DoubleSide; const sway = sin(time.mul(1.7).add(positionWorld.x.mul(0.05))).mul(positionLocal.y).mul(0.05); gm.positionNode = positionLocal.add(vec3(sway, 0, sway.mul(0.6)));
+    const gm = propMaterial(coat); gm.side = THREE.DoubleSide; const sway = sin(time.mul(1.7).add(positionWorld.x.mul(0.05))).mul(positionLocal.y).mul(0.05); gm.positionNode = positionLocal.add(vec3(sway, 0, sway.mul(0.6)));
     if (list.length) add(geo.grass, list, false, gm);
   }
-  return placed; // [x, z, radius, height] of everything standing around
+  return { placed, toys }; // placed: [x, z, radius, height] of everything standing around
 }

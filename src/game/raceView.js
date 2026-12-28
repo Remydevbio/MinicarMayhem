@@ -43,11 +43,11 @@ export class RaceView {
     const { race, engine } = this, theme = this.theme = cfg.dark ? dim(THEMES[race.def.theme]) : THEMES[race.def.theme], scene = this.scene = new THREE.Scene();
     onstep(0.1); await loadCars(race.entrants.filter((e) => e.kind === 'local' || engine.level === 'high').map((e) => e.look.chassis)); onstep(0.3);
     this.world = await buildWorld(scene, theme, engine); onstep(0.6);
-    this.trackGroup = buildTrack(race.track, theme, race.laps); scene.add(this.trackGroup); this.parts = new TrackParts().set(race.track, theme); scene.add(this.parts.group);
-    const things = await scatter(scene, race.track, theme, race.def.id, engine.q.props, LiveView.keep(race)); onstep(0.75);
+    this.trackGroup = buildTrack(race.track, theme, race.laps, engine.coat); scene.add(this.trackGroup); this.parts = new TrackParts().set(race.track, theme); scene.add(this.parts.group);
+    const { placed: things, toys } = await scatter(scene, race.track, theme, race.def.id, engine.q.props, LiveView.keep(race), engine.coat); this.toys = toys; onstep(0.75);
     this.coins = new Coins(race, await propGeometry('coin'), theme); scene.add(this.coins.mesh);
     this.cars = race.entrants.map((e) => {
-      const m = buildCar(e.look, { shadowBlob: !engine.q.shadow, lite: engine.level !== 'high' && e.kind !== 'local' }); scene.add(m.group);
+      const m = buildCar(e.look, { shadowBlob: !engine.q.shadow, lite: engine.level !== 'high' && e.kind !== 'local', far: true }); scene.add(m.group);
       return { m, trail: new Trail(scene, e.look.glow || theme.glow), a: this._pose(e.car, {}), b: this._pose(e.car, {}), p: v3(), f: v3(), u: v3(), l: v3() };
     });
     this.sparks = new Particles(scene, engine.q.particles, true, n); this.dust = new Particles(scene, Math.round(engine.q.particles * 0.6), false, n); this.debris = new Debris(scene);
@@ -57,7 +57,7 @@ export class RaceView {
     engine.use(scene, this.cam.cam, this.duo ? this.seats.map((s) => ({ camera: s.cam.cam, before: () => this._look(s) })) : null);
     engine.onquality = () => { this.world.sun.castShadow = engine.q.shadow > 0; };
     this._sync(1, 0); for (const s of this.seats) { s.sweep = clearSweep(this.cars[s.slot], things, s.i ? -1 : 1); this._intro(0, s); this._look(s); } if (cfg.dark) this._headlights(); this.live = await new LiveView().load(this); this.trial = cfg.trial ? new Trial(this, cfg.trial) : null;
-    onstep(0.85); await engine.renderer.compileAsync(scene, this.cam.cam); onstep(1);
+    onstep(0.85); await engine.warm(); onstep(1);
     for (const s of this.seats) s.hud.begin(race, s.slot, theme, this.duo ? this.seats.map((q) => q.slot) : null); this.audio.song(theme.music); if (cfg.cup?.duel) this.audio.final = true; this.lastCount = 9;
   }
 
@@ -105,9 +105,10 @@ export class RaceView {
     const { race, seats } = this, still = this.paused ? 0 : dt;
     if (!this.paused) {
       this.t += dt; this.acc += Math.min(0.1, dt) * this.speedScale;
-      for (const s of seats) { const e = race.entrants[s.slot], inp = race.inputs[s.slot]; if (e.finish !== null || e.kind !== 'local') continue; if (this.auto) e.ai.drive(e.car, inp, race.entrants.map((q) => q.car), dt, race.hazards); else this.input.read(inp, s.device); }
+      for (const s of seats) { const e = race.entrants[s.slot], inp = race.inputs[s.slot]; if (e.finish === null && e.kind === 'local' && !this.auto) this.input.read(inp, s.device); }
       while (this.acc >= TICK) {
         this.acc -= TICK; for (let i = 0; i < this.cars.length; i++) { const c = this.cars[i]; [c.a, c.b] = [c.b, c.a]; }
+        if (this.auto) for (const s of seats) { const e = race.entrants[s.slot]; if (e.finish === null && e.kind === 'local') e.ai.drive(e.car, race.inputs[s.slot], race.entrants.map((q) => q.car), TICK, race.hazards); } // per step, so it drives the same however fast pictures come
         race.step(); for (const s of seats) s.rec.step(); race.entrants.forEach((e, i) => this._pose(e.car, this.cars[i].b));
       }
       this._events(race.drainEvents());
@@ -117,7 +118,8 @@ export class RaceView {
     if (!this.paused) this._emit(dt);
     const cams = seats.map((s) => s.cam.cam), first = this.cars[this.me];
     this.trial?.update(still, this.acc / TICK); this.live.update(still, this.acc / TICK); this.parts.update(time + (this.acc / TICK - 1) * TICK, this.paused ? null : (p) => { const d = this.near(p); if (d < 90) this.audio.play('thud', 0.7 - d / 140); });
-    this.sparks.update(still, ...cams); this.dust.update(still, ...cams); this.debris.update(still); this.coins.update(this.t);
+    this.sparks.update(still, ...cams); this.dust.update(still, ...cams); this.debris.update(still); this.coins.update(this.t, seats.map((s) => this.cars[s.slot].p));
+    this.toys.cull(cams, seats.map((s) => this.cars[s.slot].p)); this.cars.forEach((c, i) => c.m.seen(this.seatOf(i) ? 0 : Math.min(...cams.map((q) => q.position.distanceTo(c.p)))));
     this.audio.mood(this.paused ? 0 : Math.max(...seats.map(({ slot }) => { const { car } = race.entrants[slot]; return car.mode === CRASHED ? 0.1 : car.mode === AIR && car.airT > 0.3 ? 0.45 : 1; })));
     if (this.lamp) { this.lamp.position.copy(first.p).addScaledVector(first.u, 3.2).addScaledVector(first.f, -1); this.lamp.target.position.copy(first.p).addScaledVector(first.f, 46).addScaledVector(first.u, 0.5); this.halo.position.copy(first.p).addScaledVector(first.u, 7).addScaledVector(first.f, -5); }
     this.engine.uBloom.value = this.theme.night ? 0.55 : 0.22; if (!this.duo) this._look(seats[0]);

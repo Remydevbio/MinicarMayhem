@@ -2,12 +2,12 @@ import * as THREE from 'three/webgpu';
 import { uv, color, float, vec2, vec3, mix, step, fract, abs, smoothstep, fwidth, attribute, time, sin, max, min, uniform, positionLocal, floor, mod, texture } from 'three/tsl';
 import { makeFrame, F_GAP, F_OPEN, F_STICKY, F_HAZARD, F_BUILT } from '../sim/trackBuilder.js';
 
-const CHUNK = 64;
+const CHUNK = 128;
 const line = (x, c, w) => { const aa = fwidth(x).mul(0.9), d = abs(x.sub(c)); return smoothstep(aa.add(w), max(float(w).sub(aa), 0), d); };
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 
 /** Builds every visual that belongs to the ribbon itself. Returns { group, update(race, t) }. */
-export function buildTrack(track, theme, laps) {
+export function buildTrack(track, theme, laps, coat = true) {
   const group = new THREE.Group(), n = track.n, neon = theme.neon ?? 0;
   const { pos, N, R } = track, wrap = (i) => ((i % n) + n) % n;
 
@@ -16,7 +16,7 @@ export function buildTrack(track, theme, laps) {
   for (let i = 0; i < n; i++) { let a = 0; for (let k = -4; k <= 4; k++) a += track.flags[wrap(i + k)] & F_OPEN ? 0.12 : 1.25; rail[i] = a / 9; }
 
   // --- deck material: printed plastic with slot grooves, joints, hazard and magnet markings
-  const deck = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.34, clearcoat: 0.5, clearcoatRoughness: 0.25 });
+  const deck = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.34, clearcoat: coat ? 0.5 : 0, clearcoatRoughness: 0.25 });
   const d = uv().x, s = uv().y, f = attribute('aFlag', 'vec4'), A = color(theme.deck), B = color(theme.deckB), G = color(theme.glow);
   const edge = f.w.sub(abs(d));
   const tone = mix(1, 0.93, step(0.5, fract(s.div(80))));
@@ -35,11 +35,11 @@ export function buildTrack(track, theme, laps) {
   const chk = mod(floor(d.div(1.1)).add(floor(s.div(1.1))), 2);
   c = mix(c, vec3(chk.mul(0.95).add(0.01)), step(s, 4.4));
   deck.colorNode = c;
-  deck.roughnessNode = float(0.34).add(groove.mul(0.3)).sub(brass.mul(0.15));
+  deck.roughnessNode = float(coat ? 0.34 : 0.29).add(groove.mul(0.3)).sub(brass.mul(0.15));
   deck.metalnessNode = brass.mul(0.8);
   deck.emissiveNode = G.mul(arrow.mul(f.x)).mul(0.7).add(B.mul(line(edge, 1.0, 0.22).add(dash)).mul(neon * 0.9));
 
-  const body = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.3, clearcoat: 0.7, clearcoatRoughness: 0.2, side: THREE.DoubleSide });
+  const body = new THREE.MeshPhysicalNodeMaterial({ roughness: coat ? 0.3 : 0.24, clearcoat: coat ? 0.7 : 0, clearcoatRoughness: 0.2, side: THREE.DoubleSide });
   const kind = uv().x, stripe = step(0.5, fract(uv().y.div(20))), railCol = mix(color(theme.rail[0]), color(theme.rail[1]), stripe);
   body.colorNode = mix(railCol, color(theme.under), step(0.5, kind));
   body.emissiveNode = railCol.mul(step(kind, 0.5)).mul(neon * 0.85);
@@ -77,8 +77,8 @@ export function buildTrack(track, theme, laps) {
   }
 
   boostPads(track, theme, group);
-  pillars(track, theme, group);
-  gates(track, theme, group, laps);
+  pillars(track, theme, group, coat);
+  gates(track, theme, group, coat);
   return group;
 }
 
@@ -100,7 +100,7 @@ function boostPads(track, theme, group) {
   for (const p of track.pads) { const q2 = new THREE.Mesh(ribbon(track, p.s, p.len, p.d, p.w, 0.06), m); q2.receiveShadow = true; group.add(q2); }
 }
 
-function pillars(track, theme, group) {
+function pillars(track, theme, group, coat) {
   const { n, pos, N } = track, spots = [], every = Math.round(38 / track.ds);
   for (let i = 0; i < n; i += every) {
     const o = i * 3, y = pos[o + 1];
@@ -112,7 +112,7 @@ function pillars(track, theme, group) {
     }
     if (ok) spots.push([pos[o] - N[o] * 0.9, y - N[o + 1] * 0.9, pos[o + 2] - N[o + 2] * 0.9, i]);
   }
-  const mat = new THREE.MeshPhysicalNodeMaterial({ color: theme.post, roughness: 0.35, clearcoat: 0.6 });
+  const mat = new THREE.MeshPhysicalNodeMaterial({ color: theme.post, roughness: 0.35, clearcoat: coat ? 0.6 : 0 });
   const post = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.85, 0.85, 1, 14), mat, spots.length), foot = new THREE.InstancedMesh(new THREE.CylinderGeometry(2.6, 3.4, 1, 20), mat, spots.length), clamp = new THREE.InstancedMesh(new THREE.BoxGeometry(7, 1.1, 2.6), mat, spots.length);
   spots.forEach(([x, y, z, i], k) => {
     post.setMatrixAt(k, M4.makeScale(1, y, 1).setPosition(x, y / 2, z)); foot.setMatrixAt(k, M4.makeTranslation(x, 0.4, z));
@@ -122,7 +122,7 @@ function pillars(track, theme, group) {
 }
 
 /** Light arches over the road: they whip past and sell the speed. The start gantry is one of them. */
-function gates(track, theme, group) {
+function gates(track, theme, group, coat) {
   const { n, pos } = track, f = makeFrame(), list = [];
   const clear = (s) => {
     const i = track.index(s), o = i * 3;
@@ -133,7 +133,7 @@ function gates(track, theme, group) {
   for (let s = 75; s < track.length - 60; s += 75) if (clear(s)) list.push(s);
   const pts = []; for (let i = 0; i <= 22; i++) { const a = (i / 22) * Math.PI; pts.push(new THREE.Vector3(Math.cos(a) * 1, Math.pow(Math.sin(a), 0.7), 0)); }
   const curve = new THREE.CatmullRomCurve3(pts);
-  const frame = new THREE.MeshPhysicalNodeMaterial({ color: theme.post, roughness: 0.3, clearcoat: 0.8 });
+  const frame = new THREE.MeshPhysicalNodeMaterial({ color: theme.post, roughness: 0.3, clearcoat: coat ? 0.8 : 0 });
   const lit = new THREE.MeshStandardNodeMaterial({ color: theme.glow, emissive: theme.glow, emissiveIntensity: theme.night ? 2.4 : 1.1 });
   const g1 = new THREE.TubeGeometry(curve, 40, 0.055, 8), g2 = new THREE.TubeGeometry(curve, 40, 0.022, 6);
   const a = new THREE.InstancedMesh(g1, frame, list.length), b = new THREE.InstancedMesh(g2, lit, list.length);
@@ -158,7 +158,7 @@ function gates(track, theme, group) {
   M4.makeBasis(V(f.R), V(f.N), V(f.T).negate()); G.quaternion.setFromRotationMatrix(M4); G.position.set(...f.p); group.add(G);
 }
 
-/** Spinning coins; hides the ones that were just collected. */
+/** Spinning coins. Only those near a player and not just collected are placed and drawn. */
 export class Coins {
   constructor(race, geometry, theme) {
     this.race = race; const f = makeFrame();
@@ -166,12 +166,13 @@ export class Coins {
     this.mesh = new THREE.InstancedMesh(geometry, m, Math.max(1, race.coins.length)); this.mesh.frustumCulled = false; this.mesh.castShadow = true;
     this.base = race.coins.map((c) => { race.track.at(c.s, f); return { p: V(f.p).addScaledVector(V(f.R), c.d).addScaledVector(V(f.N), 1.35), q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(f.R), V(f.N), V(f.T).negate())) }; });
   }
-  update(t) {
-    const spin = new THREE.Quaternion(), S = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+  update(t, near = []) {
+    let n = 0; const far = near.length ? SIGHT : Infinity;
     this.base.forEach((b, i) => {
-      const c = this.race.coins[i], k = c.t > 0 ? 0.0001 : 1;
-      Q.copy(b.q).multiply(spin.setFromAxisAngle(Y, t * 3.5 + i * 0.35)); this.mesh.setMatrixAt(i, M4.compose(b.p, Q, S.setScalar(k * 0.95)));
+      if (this.race.coins[i].t > 0 || !(far === Infinity || near.some((p) => p.distanceToSquared(b.p) < far))) return;
+      Q.copy(b.q).multiply(SPIN.setFromAxisAngle(Y, t * 3.5 + i * 0.35)); this.mesh.setMatrixAt(n++, M4.compose(b.p, Q, SIZE));
     });
-    this.mesh.instanceMatrix.needsUpdate = true;
+    this.mesh.count = n; this.mesh.visible = n > 0; this.mesh.instanceMatrix.needsUpdate = true;
   }
 }
+const SIGHT = 240 ** 2, SPIN = new THREE.Quaternion(), SIZE = new THREE.Vector3(0.95, 0.95, 0.95), Y = new THREE.Vector3(0, 1, 0);

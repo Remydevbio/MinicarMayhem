@@ -86,33 +86,48 @@ const color3 = (h) => { const c = new THREE.Color(h); return vec3(c.r, c.g, c.b)
 const LOOSE = ['spoiler', 'topper', 'front', 'exhaust'];
 const backOut = (x) => 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2;
 
-/** Builds a customised car. Local axes: +Z forward, +Y up, +X left. */
-export function buildCar(look, { shadowBlob = false, lite: low = false } = {}) {
+/** Only the sun's camera sees this layer. */
+export const SHADE = 9;
+/**
+ * Builds a customised car. Local axes: +Z forward, +Y up, +X left. `far` adds a light version in one piece, which throws the
+ * shadow and stands in for the car when it is far away (`away`): one thing to draw instead of five.
+ */
+export function buildCar(look, { shadowBlob = false, lite: low = false, far = false } = {}) {
   const sp = SPECS[look.chassis], specs = sp, per = (v, i) => (Array.isArray(v) ? v[i] : v);
-  const T = (x, y, z, s = 1, sy = s, sz = sy) => new THREE.Matrix4().makeScale(s, sy, sz).setPosition(x, y, z), parts = [];
-  const put = (slot, m) => look[slot] && look[slot] !== 'none' && collect(`${slot}_${look[slot]}`, m, parts, low, LOOSE.indexOf(slot) + 1);
-  collect(look.chassis, null, parts, low);
-  put('spoiler', T(0, sp.spoiler[1], sp.spoiler[0], sp.spoiler[2] * 0.98, 1)); put('topper', T(0, sp.roof[1] - 0.03, sp.roof[0], look.topper === 'duck' ? 1 : 0.95));
-  put('engine', T(0, sp.engine[1] - 0.06, sp.engine[0], 0.95)); put('front', T(0, sp.front[1], sp.front[0], look.chassis === 'quarter' ? 0.55 : look.chassis === 'rocket' ? 0.62 : 0.92, 1));
-  if (look.exhaust === 'side') { // stretched between the wheels, one per side
-    const [r, f] = sp.axles, z0 = r + per(sp.wr, 0) * 1.15, z1 = f - per(sp.wr, 1) * 1.15, y = sp.wr > 0.6 ? 0.86 : 0.27;
-    for (const sx of [-1, 1]) { const from = parts.length; collect('exhaust_side', T(sp.side - 0.02, y, (z0 + z1) / 2, 1, 1, (z1 - z0) * 1.02), parts, low, 4); if (sx < 0) for (const g of parts.slice(from)) mirrorX(g); }
-  } else if (look.exhaust === 'stacks') put('exhaust', T(0, sp.spoiler[1], sp.roof[0] - Math.min(1.15, (sp.roof[0] - sp.spoiler[0]) * 0.8), sp.spoiler[2] * 1.05, 1));
-  else put('exhaust', T(0, sp.tail[1], sp.tail[0], sp.side < 0.8 ? 0.7 : 1));
+  const T = (x, y, z, s = 1, sy = s, sz = sy) => new THREE.Matrix4().makeScale(s, sy, sz).setPosition(x, y, z);
+  const gather = (low, parts = []) => {
+    const put = (slot, m) => look[slot] && look[slot] !== 'none' && collect(`${slot}_${look[slot]}`, m, parts, low, LOOSE.indexOf(slot) + 1);
+    collect(look.chassis, null, parts, low);
+    put('spoiler', T(0, sp.spoiler[1], sp.spoiler[0], sp.spoiler[2] * 0.98, 1)); put('topper', T(0, sp.roof[1] - 0.03, sp.roof[0], look.topper === 'duck' ? 1 : 0.95));
+    put('engine', T(0, sp.engine[1] - 0.06, sp.engine[0], 0.95)); put('front', T(0, sp.front[1], sp.front[0], look.chassis === 'quarter' ? 0.55 : look.chassis === 'rocket' ? 0.62 : 0.92, 1));
+    if (look.exhaust === 'side') { // stretched between the wheels, one per side
+      const [r, f] = sp.axles, z0 = r + per(sp.wr, 0) * 1.15, z1 = f - per(sp.wr, 1) * 1.15, y = sp.wr > 0.6 ? 0.86 : 0.27;
+      for (const sx of [-1, 1]) { const from = parts.length; collect('exhaust_side', T(sp.side - 0.02, y, (z0 + z1) / 2, 1, 1, (z1 - z0) * 1.02), parts, low, 4); if (sx < 0) for (const g of parts.slice(from)) mirrorX(g); }
+    } else if (look.exhaust === 'stacks') put('exhaust', T(0, sp.spoiler[1], sp.roof[0] - Math.min(1.15, (sp.roof[0] - sp.spoiler[0]) * 0.8), sp.spoiler[2] * 1.05, 1));
+    else put('exhaust', T(0, sp.tail[1], sp.tail[0], sp.side < 0.8 ? 0.7 : 1));
+    return parts;
+  };
+  const parts = gather(low), bolt = (g, at, k) => { const a = g.attributes.aSlot; for (let i = 0; i < a.count; i++) a.setXYZW(i, at.x, at.y, at.z, k); };
   const loose = LOOSE.map((_, k) => { // remember where each one is bolted on
     const list = parts.filter((g) => g.userData.slot === k + 1); if (!list.length) return null;
     const box = new THREE.Box3(); for (const g of list) { g.computeBoundingBox(); box.union(g.boundingBox); } const at = box.getCenter(new THREE.Vector3()); at.y = box.min.y;
-    for (const g of list) { const a = g.attributes.aSlot; for (let i = 0; i < a.count; i++) a.setXYZW(i, at.x, at.y, at.z, k + 1); }
+    for (const g of list) bolt(g, at, k + 1);
     return { list, at, t: 0 };
   });
   const mat = material(look, specs, true), wmat = material(look, specs, false), group = new THREE.Group(), body = new THREE.Group();
-  const shell = new THREE.Mesh(mergeGeometries(parts), mat); shell.castShadow = shell.receiveShadow = true; body.add(shell); group.add(body);
+  const shell = new THREE.Mesh(mergeGeometries(parts), mat); shell.castShadow = !far; shell.receiveShadow = true; body.add(shell); group.add(body);
   const k = 0.9 + look.size * 0.22, wr0 = per(sp.wr, 1), ride = (look.ride - 0.5) * 0.24 + wr0 * (k - 1);
   const wg = mergeGeometries(collect('wheel_' + look.wheels, null, [], low)), wheels = [];
   for (const [i, z] of sp.axles.entries()) for (const sx of [-1, 1]) {
     const wr = per(sp.wr, i) * k, steer = new THREE.Group(), spin = new THREE.Group(), w = new THREE.Mesh(wg, wmat);
-    w.scale.set(per(sp.ww, i) * (0.94 + look.size * 0.16), wr, wr); if (sx < 0) w.rotation.y = Math.PI; w.castShadow = true;
+    w.scale.set(per(sp.ww, i) * (0.94 + look.size * 0.16), wr, wr); if (sx < 0) w.rotation.y = Math.PI; w.castShadow = !far;
     w.userData.full = w.scale.clone(); spin.add(w); steer.add(spin); steer.position.set(sx * per(sp.track, i), wr, z); group.add(steer); wheels.push({ steer, spin, w, wr, t: 0, front: i === 1 });
+  }
+  let whole = null, away = false;
+  if (far) {
+    const all = gather(true), tyre = mergeGeometries(collect('wheel_' + look.wheels, null, [], true)); for (const g of all) { const k = g.userData.slot; if (k) bolt(g, loose[k - 1].at, k); }
+    for (const w of wheels) { w.w.updateMatrix(); all.push(tyre.clone().applyMatrix4(w.w.matrix).translate(w.steer.position.x, w.steer.position.y - ride, w.steer.position.z)); }
+    whole = new THREE.Mesh(mergeGeometries(all), mat); whole.receiveShadow = true; whole.visible = false; const shade = new THREE.Mesh(whole.geometry, mat); shade.castShadow = shade.receiveShadow = true; shade.layers.set(SHADE); body.add(whole, shade); for (const g of all) g.dispose();
   }
   const zEnd = sp.tail[0] - 0.02, len = (sp.front[0] - sp.tail[0]) / 4.45, hot2 = look.exhaust === 'rocket' ? 0.42 : 0.3;
   // boost flame
@@ -130,11 +145,13 @@ export function buildCar(look, { shadowBlob = false, lite: low = false } = {}) {
   body.position.y = ride;
   return {
     group, body, wheels, ride,
+    /** How far the nearest camera is. A car that is missing something always shows itself in full. */
+    seen(d) { if (!whole) return; const f = d > (away ? 21 : 25) && !this.missing; if (f === away) return; away = whole.visible = f; shell.visible = !f; for (const w of wheels) w.steer.visible = !f; },
     land(v) { vb -= Math.min(7, v * 0.28); },
     /** Knocks a part loose (a random one, or `all` with the wheels) and returns meshes to throw about, placed in the car's own space. */
     pop(all = false, back = 3.2) {
       const have = loose.map((l, k) => [l, k]).filter(([l]) => l && l.t <= 0), out = []; if (!all && have.length) have.splice(0, have.length, have[Math.floor(Math.random() * have.length)]);
-      for (const [l] of have) { l.t = back + Math.random() * 0.4; const g = mergeGeometries(l.list); g.translate(-l.at.x, -l.at.y, -l.at.z); g.attributes.aSlot.array.fill(0); const m = new THREE.Mesh(g, mat); m.position.copy(l.at).add(body.position); m.userData.own = true; out.push(m); }
+      for (const [l] of have) { l.t = back + Math.random() * 0.4; const g = mergeGeometries(l.list); g.translate(-l.at.x, -l.at.y, -l.at.z); g.attributes.aSlot.array.fill(0); const m = new THREE.Mesh(g, mat); m.position.copy(l.at).add(body.position); m.userData.own = m.receiveShadow = true; out.push(m); } // lit as on the car, or it would need a shader of its own
       if (all) for (const [i, q] of wheels.entries()) { q.t = back + 0.12 * i; const m = new THREE.Mesh(wg, wmat); m.scale.copy(q.w.userData.full); m.position.copy(q.steer.position); out.push(m); }
       return out;
     },
@@ -157,6 +174,6 @@ export function buildCar(look, { shadowBlob = false, lite: low = false } = {}) {
       loose.forEach((l, k) => { if (l) mat.userData.gone.value.setComponent(k, 1 - grow(l)); }); for (const w of wheels) if (w.t > 0) w.w.scale.copy(w.w.userData.full).multiplyScalar(Math.max(0.0001, grow(w)));
       return snap;
     },
-    dispose() { shell.geometry.dispose(); wg.dispose(); mat.dispose(); wmat.dispose(); },
+    dispose() { shell.geometry.dispose(); whole?.geometry.dispose(); wg.dispose(); mat.dispose(); wmat.dispose(); },
   };
 }
