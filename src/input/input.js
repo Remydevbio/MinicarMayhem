@@ -1,5 +1,6 @@
 import { save } from '../save.js';
 import { isTouch } from '../render/engine.js';
+import { Stick } from './stick.js';
 const dead = (x, d = 0.14) => (Math.abs(x) < d ? 0 : (x - Math.sign(x) * d) / (1 - d));
 /** The keys of a player: the whole keyboard, or one half when two share it. Never Ctrl (Ctrl+W closes the tab) and never both Shift keys (Windows loses track of them). */
 export const KEYS = {
@@ -12,7 +13,7 @@ const NAV = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: '
 /** Merges keyboard, gamepad, touch and tilt into the sim's input struct, and emits menu navigation. */
 export class Input {
   constructor() {
-    this.keys = new Set(); this.touch = { left: 0, right: 0, brake: 0, drift: 0, boost: 0 }; this.pad = null; this.tilt = 0; this.onnav = null; this.onpress = null; this.source = isTouch ? 'touch' : 'keys'; this.pads = []; this.duo = false; this.last = new Map();
+    this.keys = new Set(); this.touch = { steer: 0, brake: 0, drift: 0, boost: 0 }; this.pad = null; this.tilt = 0; this.onnav = null; this.onpress = null; this.source = isTouch ? 'touch' : 'keys'; this.pads = []; this.duo = false; this.last = new Map();
     navigator.keyboard?.getLayoutMap?.().then((m) => { this.layout = m; }).catch(() => {});
     addEventListener('keydown', (e) => {
       if (e.target.tagName === 'INPUT' && e.target.type !== 'range') return;
@@ -35,20 +36,17 @@ export class Input {
       el.addEventListener('pointerdown', set(1)); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, set(0)); el.addEventListener('contextmenu', (e) => e.preventDefault());
     };
     root.querySelectorAll('[data-touch]').forEach(on);
-    // One zone steers both ways, so a thumb can slide across without lifting. The split sits in the gap between the two
-    // drawn buttons. It leans left because a flat thumb's contact patch is centred towards the palm, and it has slack
-    // around it so a rolling thumb keeps its direction. The most recent finger down wins; lifting it hands back to the other.
-    const zone = root.querySelector('[data-steer]'), [l, r] = zone.children, held = new Map();
-    const place = (e) => {
-      const a = l.getBoundingClientRect(), b = r.getBoundingClientRect(), was = held.get(e.pointerId)?.dir ?? 0, fat = Math.min(8, Math.max(0, (e.width || 0) - 24) * 0.2);
-      const split = (a.right + b.left) / 2 - 8 - fat, slack = was > 0 ? -18 : was < 0 ? 10 : 0, off = e.clientX - split - slack;
-      const dir = off < 0 ? -1 : 1; held.set(e.pointerId, { dir, power: 0.65 + 0.35 * Math.min(1, Math.abs(e.clientX - split) / (b.width * 0.55)) });
+    // the left half of the screen is one zone; the stick shows where the thumb landed, and waits in its corner otherwise
+    const zone = root.querySelector('[data-steer]'), ring = zone.querySelector('.stick'), knob = ring.firstElementChild, k = this.stick = new Stick();
+    const size = () => { k.reach = Math.round(Math.min(64, Math.max(44, Math.min(innerWidth, innerHeight) * 0.14))); ring.style.setProperty('--r', `${k.reach}px`); }; size(); addEventListener('resize', size);
+    const show = () => {
+      this.touch.steer = k.value; ring.classList.toggle('on', k.held); if (!k.held) { ring.style.translate = knob.style.translate = ''; return; }
+      const z = zone.getBoundingClientRect(); ring.style.translate = `${k.x - z.left}px ${k.y - z.top}px`; knob.style.translate = `${Math.max(-k.reach, Math.min(k.reach, k.tx - k.x))}px ${(k.ty - k.y) * 0.35}px`;
     };
-    const apply = () => { const t = [...held.values()].at(-1), d = t?.dir ?? 0; this.touch.left = d < 0 ? t.power : 0; this.touch.right = d > 0 ? t.power : 0; l.classList.toggle('on', d < 0); r.classList.toggle('on', d > 0); };
-    zone.addEventListener('pointerdown', (e) => { e.preventDefault(); zone.setPointerCapture?.(e.pointerId); this.source = 'touch'; held.delete(e.pointerId); place(e); apply(); });
-    zone.addEventListener('pointermove', (e) => { if (held.has(e.pointerId)) { place(e); apply(); } });
-    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(t, (e) => { if (held.delete(e.pointerId)) apply(); });
-    addEventListener('blur', () => { held.clear(); apply(); }); zone.addEventListener('contextmenu', (e) => e.preventDefault());
+    zone.addEventListener('pointerdown', (e) => { e.preventDefault(); this.source = 'touch'; if (!k.down(e.pointerId, e.clientX, e.clientY)) return; zone.setPointerCapture?.(e.pointerId); navigator.vibrate?.(6); show(); });
+    zone.addEventListener('pointermove', (e) => { if (k.move(e.pointerId, e.clientX, e.clientY)) show(); });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(t, (e) => { if (k.up(e.pointerId)) show(); });
+    this.release = () => { k.up(); show(); }; addEventListener('blur', this.release); zone.addEventListener('contextmenu', (e) => e.preventDefault());
   }
   /** The name of a key as printed on this keyboard, if the browser knows. */
   key(code) { return { ShiftLeft: 'Left Shift', Space: 'Space', Enter: 'Enter', ArrowUp: '↑', ArrowLeft: '←', ArrowDown: '↓', ArrowRight: '→' }[code] ?? this.layout?.get(code)?.toUpperCase() ?? { Slash: '/' }[code] ?? code.replace('Key', ''); }
@@ -67,7 +65,7 @@ export class Input {
   /** Fills the input of one car. One player may use everything at once; with `who` ('left', 'right', 'keys' or 'pad0'...) only that device counts. */
   read(o, who = null) {
     const k = this.keys, t = who ? IDLE : this.touch, K = who ? KEYS[who] : KEYS.keys, g = who ? this.padOf(who) : this.pad, h = (n) => (K?.[n].some((x) => k.has(x)) ? 1 : 0), btn = (i) => g?.buttons[i]?.value ?? 0, touch = !who && this.source === 'touch';
-    let st = h('right') - h('left') + t.right - t.left;
+    let st = h('right') - h('left') + t.steer;
     if (g) st += Math.sign(dead(g.axes[0] ?? 0)) * Math.abs(dead(g.axes[0] ?? 0)) ** 1.35 + (btn(15) - btn(14));
     if (save.settings.tilt && touch) st += dead(this.tilt, 0.08);
     o.steer = Math.max(-1, Math.min(1, st)); o.brake = Math.max(h('brake'), btn(6), t.brake);
@@ -80,4 +78,4 @@ export class Input {
   padOf(who) { return this.pads.find((p) => `pad${p.index ?? 0}` === who) ?? null; }
   rumble(s, w, ms, who = null) { const g = who ? this.padOf(who) : this.source === 'pad' ? this.pad : null; if (g) g.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: s, weakMagnitude: w }).catch(() => {}); else if (!who && this.source === 'touch' && s > 0.3) navigator.vibrate?.(Math.min(60, ms * 0.4)); }
 }
-const IDLE = { left: 0, right: 0, brake: 0, drift: 0, boost: 0 };
+const IDLE = { steer: 0, brake: 0, drift: 0, boost: 0 };
