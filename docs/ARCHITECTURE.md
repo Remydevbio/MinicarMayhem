@@ -59,6 +59,17 @@ A new world needs one line in `MOMENTS`, a model in `tools/blender/live.py`, a c
 
 `src/audio/music.js` says which notes a song plays, `synth.js` how an instrument sounds, `sfx.js` holds motors and effects, `audio.js` the mixer. `bank.js` draws every note of a song once, in the background, before the race starts; playing it is then a single buffer source. Do not build music live from oscillators: a phone's audio thread cannot keep up and crackles. `tests/ui/sound.test.mjs` limits the number of nodes built per second.
 
+## Keeping it smooth
+
+A 120 Hz phone has 8 ms for a picture, and it slows down by a third once it is warm.
+
+- `src/render/pace.js` watches how evenly pictures arrive and picks the resolution of the 3D picture (`SCALES`); effects and display stay sharp. It backs off when a try to go up fails, and gives the pixels back when fewer of them did not help.
+- `Engine.warm()` builds every shader behind the loading screen, also those of hidden things. Anything that first appears during a race must be in the scene by then, with the same material and the same `receiveShadow`; otherwise the phone freezes for a moment.
+- `Toys` (`src/render/world.js`) keeps one draw per kind of toy and puts only those in it that are in view or near enough to throw a shadow into it.
+- `buildCar(look, { far: true })` adds a light car in one piece. It throws the shadow (layer `SHADE`, seen only by the sun) and replaces a rival far away.
+- `engine.coat` is off on touch screens: no second layer of shine on road and toys.
+- `tests/ui/smooth.test.mjs` limits draws and triangles per picture and fails when a shader is built while driving.
+
 ## Installed game, phones and progress codes
 
 - `src/ui/device.js` is the only place that asks what the browser can do: full screen, install, installed already, iPhone or not, shown inside another page.
