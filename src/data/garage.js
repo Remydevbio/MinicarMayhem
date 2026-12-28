@@ -31,7 +31,13 @@ export const UPGRADES = [
   { id: 'tyres', name: 'Tyres', stat: 'grip', info: 'Cornering' },
   { id: 'turbo', name: 'Turbo', stat: 'boost', info: 'Boost power and refill' },
 ];
-export const UPGRADE_COST = [200, 400, 700];
+/** Ten steps, each dearer than the last: the first after one race, all of them only after most of the game. */
+export const UPGRADE_COST = [100, 150, 210, 280, 360, 450, 550, 660, 780, 900];
+export const MAX_LEVEL = UPGRADE_COST.length, STEP = 0.033;
+/** Every kind at the same level. */
+export const evenLevels = (n) => Object.fromEntries(UPGRADES.map((u) => [u.id, n]));
+/** Until December 2026 there were three big steps. What was bought then keeps its strength. */
+export const fromThree = (n) => Math.round((Math.min(3, n) * MAX_LEVEL) / 3);
 export const PAINTS = [
   ['Tomato', '#e3261b'], ['Tangerine', '#ff6a00'], ['Lemon', '#ffc800'], ['Lime', '#5fce1d'], ['Forest', '#0b6b3a'], ['Aqua', '#00b8c4'],
   ['Sky', '#2a8cff'], ['Navy', '#152a72'], ['Grape', '#6b2bd9'], ['Bubblegum', '#ff4fa0'], ['Cream', '#f3e9d2'], ['Pearl', '#ffffff'],
@@ -77,10 +83,10 @@ const PRIZE = [320, 230, 170, 110, 80, 60, 50, 40];
 export const prize = (place, stars = 1) => Math.round(((PRIZE[place - 1] ?? 40) * (1 + 0.1 * (stars - 1))) / 5) * 5;
 export const FIRST_WIN = 100; // once per track
 
-/** Physics parameters from a chassis id and upgrade levels ({engine:0..3,...}). */
+/** Physics parameters from a chassis id and upgrade levels ({engine:0..10,...}). */
 export function tune(chassisId, levels = {}) {
   const c = chassis(chassisId);
-  const st = (u) => c.stats[u.stat] + (levels[u.id] ?? 0) * 0.11;
+  const st = (u) => c.stats[u.stat] + (levels[u.id] ?? 0) * STEP;
   const [speed, accel, grip, boost] = UPGRADES.map(st);
   return { vmax: 68 + 13 * speed, accel: 26 + 16 * accel, grip: 58 + 34 * grip, slip: 7 + 4 * grip, boost: 0.8 + 0.5 * boost, mass: c.mass, len: c.len ?? 4.4, wid: c.wid ?? 2.3 };
 }

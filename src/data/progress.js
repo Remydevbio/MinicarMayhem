@@ -1,5 +1,5 @@
 import { ALL_TRACKS } from '../sim/tracks.js';
-import { CHASSIS, SLOTS, UPGRADES, defaultCar, fixLook } from './garage.js';
+import { CHASSIS, SLOTS, MAX_LEVEL, UPGRADES, defaultCar, fixLook, fromThree } from './garage.js';
 import { CUPS } from './cups.js';
 import { MAX_OWN, cleanName, cleanOwn } from './own.js';
 
@@ -21,7 +21,7 @@ export function cleanProgress(d) {
   const owned = [...new Set([...FREE, ...(Array.isArray(d.owned) ? d.owned : []).filter((c) => CARS.has(c))])], cup = CUPS.find((c) => c.id === d.cup?.id), n = d.cup ?? {};
   return {
     coins: whole(d.coins, 0, 9999999, 0), podiums: map(d.podiums, on, (v) => whole(v, 1, 3)), best: map(d.best, on, time), medalPaid: map(d.medalPaid, on, (v) => whole(v, 0, 3)), last: on(d.last) ? d.last : ALL_TRACKS[0].id,
-    owned, current: owned.includes(d.current) ? d.current : FREE[0], parts: [...new Set((Array.isArray(d.parts) ? d.parts : []).filter((p) => PARTS.has(p)))], cars: map(d.cars, (k) => CARS.has(k), cleanLook), tuned: map(d.tuned, (k) => UPGRADES.some((u) => u.id === k), (v) => whole(v, 0, 3)),
+    owned, current: owned.includes(d.current) ? d.current : FREE[0], parts: [...new Set((Array.isArray(d.parts) ? d.parts : []).filter((p) => PARTS.has(p)))], cars: map(d.cars, (k) => CARS.has(k), cleanLook), tuned: map(d.tuned, (k) => UPGRADES.some((u) => u.id === k), (v) => (d.steps === MAX_LEVEL ? whole(v, 0, MAX_LEVEL) : whole(v, 0, 3) === null ? null : fromThree(v))), steps: MAX_LEVEL,
     perfect: whole(d.perfect, 0, 9999, 0), daily: { key: day(d.daily?.key), place: whole(d.daily?.place, 1, 8), won: day(d.daily?.won), streak: whole(d.daily?.streak, 0, 9999, 0) },
     cup: cup && Array.isArray(n.places) ? { id: cup.id, round: whole(n.round, 0, cup.tracks.length, 0), points: map(Object.fromEntries(Object.entries(n.points ?? {}).slice(0, 12).map(([k, v]) => [cleanName(k), v])), Boolean, (v) => whole(v, 0, 99)), places: n.places.map((p) => whole(p, 1, 8)).filter(Boolean).slice(0, 8), ...(n.over === true ? { over: true } : {}) } : null,
     cups: map(d.cups, (k) => CUPS.some((c) => c.id === k), (v) => ({ ...(v?.paid === true ? { paid: true } : {}), ...(v?.boss === true ? { boss: true } : {}) })), own, ownNext: Math.max(1, whole(d.ownNext, 1, 999999, 1), ...own.map((t) => +t.id.slice(4) + 1)),

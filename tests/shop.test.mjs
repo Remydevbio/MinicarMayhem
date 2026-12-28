@@ -29,7 +29,7 @@ test('buying takes the coins once, refuses when poor, and hands over the gifts',
 });
 test('saves from the first version keep coins, cars, tracks, upgrades and the old blower', async () => {
   const s = await load({ coins: 321, owned: ['bolt', 'comet', 'bubble', 'dune'], podiums: { 'bedroom-blitz': 1 }, best: { 'bedroom-blitz': 20 }, current: 'dune', last: 'garden-gale', levels: { bolt: { engine: 2 }, dune: { engine: 1, tyres: 3 } }, cars: { dune: { chassis: 'dune', paint: '#ffffff', topper: 'scoop', wheels: 'mesh', spoiler: 'tall', finish: 'candy', decal: 'checks' } }, settings: { quality: 'low' } });
-  assert.deepEqual(s.lv(), { engine: 2, gears: 0, tyres: 3, turbo: 0 }); assert.equal(s.levels, undefined); assert.equal(s.coins, 321); assert.equal(s.unlocked, 4); assert.equal(s.settings.quality, 'low'); assert.ok(s.owned.includes('dune'));
+  assert.deepEqual(s.lv(), { engine: 7, gears: 0, tyres: 10, turbo: 0 }); assert.equal(s.levels, undefined); assert.equal(s.coins, 321); assert.equal(s.unlocked, 4); assert.equal(s.settings.quality, 'low'); assert.ok(s.owned.includes('dune'));
   const l = s.look(); assert.equal(l.engine, 'blower'); assert.equal(l.topper, 'none'); assert.equal(l.paint, '#ffffff'); assert.equal(l.exhaust, 'none');
 });
 test('results pay by place and track, with one bonus for the first win', async () => {

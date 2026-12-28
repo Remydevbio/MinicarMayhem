@@ -12,7 +12,7 @@ const random = (r, n) => Array.from({ length: n }, () => { const k = KINDS[Math.
 const some = (seed, count, fit = true) => { const r = rng(seed), out = []; while (out.length < count) { const l = random(r, 1 + Math.floor(r() * 11)), a = assemble(l); if (a.ok === fit) out.push([l, a]); } return out; };
 const who = (kind, car = 'bolt', levels = {}) => ({ id: 'me', name: 'me', kind, levels, look: defaultCar(car), skill: 1 }), def = (id, theme = 'garden', laps = 1) => ({ id, name: id, theme, laps, ai: 0.95, stars: 1, own: true });
 test('home-made tracks can be driven: beginner with hands off, stock car, tuned car', () => {
-  const max = { engine: 3, gears: 3, tyres: 3, turbo: 3 }; let crashes = 0;
+  const max = { engine: 10, gears: 10, tyres: 10, turbo: 10 }; let crashes = 0;
   for (const [n, [l, a]] of some(77, 36).entries()) {
     const id = `own-t${n}`; addTrack(def(id), a.track); const open = a.track.flags.some((f) => (f & 4) && !(f & 1));
     for (const e of [who('local'), who('ai', 'comet'), who('ai', 'apex', max)]) { const r = new Race({ trackId: id, seed: 3, laps: 1, live: false, entrants: [e] }), { car } = r.entrants[0]; r.inputs[0].throttle = 1; while (r.time < 200 && r.entrants[0].finish === null) { if (e.kind === 'local' && open) r.inputs[0].steer = Math.max(-1, Math.min(1, -car.d * 0.12 - car.psi * 3)); r.step(); } assert.ok(r.entrants[0].finish !== null, `${show(l)}: ${e.look.chassis} never finished`); assert.ok(r.entrants[0].stats.crashes <= 3, show(l)); crashes += r.entrants[0].stats.crashes; }

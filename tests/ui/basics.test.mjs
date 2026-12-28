@@ -59,7 +59,7 @@ describe('the game in a browser', { concurrency: 4, skip }, () => {
   it('shop on a phone: old saves work, try on, cancel, buy, too poor, race the new car', async () => {
     const g = await open({ phone: true, save: OLD_SAVE }); await g.press('[data-a=garage]'); await g.press('[data-v=body]');
     await g.press('[data-v="exhaust:side"]'); assert.equal((await g.p.evaluate(() => game.menus.trial)).id, 'side'); await g.press('[data-a=untry]'); assert.equal(await g.p.evaluate(() => game.menus.trial), null);
-    await g.press('[data-v="exhaust:side"]'); await g.press('[data-a=buy]'); let s = await g.saved(); assert.equal(s.coins, 1440); assert.deepEqual(s.parts, ['exhaust:side']); assert.equal(s.cars.bolt.exhaust, 'side'); assert.equal(s.cars.bolt.engine, 'blower', 'the old scoop became the blower'); assert.equal(s.tuned.engine, 1);
+    await g.press('[data-v="exhaust:side"]'); await g.press('[data-a=buy]'); let s = await g.saved(); assert.equal(s.coins, 1440); assert.deepEqual(s.parts, ['exhaust:side']); assert.equal(s.cars.bolt.exhaust, 'side'); assert.equal(s.cars.bolt.engine, 'blower', 'the old scoop became the blower'); assert.equal(s.tuned.engine, 3, 'one of three big steps is three of ten');
     await g.press('[data-v=car]'); await g.press('[data-v=brute]'); await g.press('[data-a=buy]'); s = await g.saved(); assert.equal(s.coins, 240); assert.equal(s.current, 'brute'); await g.press('[data-v=quarter]'); await g.press('[data-a=buy]'); assert.equal((await g.saved()).coins, 240);
     await g.press('[data-a=untry]'); await g.press('[data-a=home]'); await g.press('[data-a=tracks]'); await g.press('[data-v="garden-gale"]'); await g.wait(300); await g.ready(); await g.started(); const m = await g.me(); assert.equal(m.car.chassis, 'brute'); assert.equal(m.car.engine, 'bigblock'); await g.done();
   });
@@ -68,7 +68,7 @@ describe('the game in a browser', { concurrency: 4, skip }, () => {
     const g = await open({ save: { coins: 900 } }); await g.press('[data-a=garage]'); await g.press('[data-v=paint]'); await g.press('[data-v="paint:#5fce1d"]'); await g.press('[data-v="decal:flames"]'); await g.press('[data-a=num][data-v="1"]');
     await g.press('[data-v=wheels]'); await g.press('[data-v="wheels:mesh"]'); await g.p.locator('[data-range=ride]').evaluate((e) => { e.value = 0.9; e.dispatchEvent(new Event('input', { bubbles: true })); }); await g.press('[data-v=tune]'); await g.press('[data-a=up][data-v=tyres]'); await g.press('[data-a=home]');
     await g.press('[data-a=settings]'); await g.press('[data-v="quality:medium"]'); await g.press('[data-v="autoGas:true"]'); await g.press('[data-a=back]'); await g.reload(); const s = await g.saved(), l = s.cars.bolt;
-    assert.deepEqual([l.paint, l.decal, l.number, l.wheels, l.ride, s.tuned.tyres, s.coins, s.settings.quality, s.settings.autoGas], ['#5fce1d', 'flames', 8, 'mesh', 0.9, 1, 700, 'medium', true]); await g.done();
+    assert.deepEqual([l.paint, l.decal, l.number, l.wheels, l.ride, s.tuned.tyres, s.coins, s.settings.quality, s.settings.autoGas], ['#5fce1d', 'flames', 8, 'mesh', 0.9, 1, 800, 'medium', true]); await g.done();
   });
 
   for (const [i, worlds] of [['bedroom-blitz', 'garden-gale', 'breakfast-rush'], ['sandcastle-sprint', 'neon-nightmare', 'moonshot'], ['frosty-flyer', 'bolt-bucket', 'magma-dash']].entries()) it(`worlds ${i * 3 + 1} to ${i * 3 + 3} load and draw`, async () => {

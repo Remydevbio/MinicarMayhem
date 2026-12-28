@@ -20,10 +20,10 @@ test('every track within 30 days, every twist within five, no lights out where i
 test('days are counted over month, year and clock changes', () => { assert.equal(dayNumber('2027-01-01') - dayNumber('2026-12-31'), 1); assert.equal(dayNumber('2028-03-01') - dayNumber('2028-02-28'), 2); assert.equal(dayNumber('2026-03-30') - dayNumber('2026-03-28'), 2); });
 
 test('a newcomer meets beginners, on any track', () => {
-  for (let i = 0; i < 60; i++) { const d = daily(day(i)); if (d.loaner) continue; const easy = dailyRivals(d, 3), hard = dailyRivals(d, 30); assert.equal(easy.length, 7); assert.ok(Math.max(...easy.map((e) => e.skill)) <= TRACKS[2].ai + 1e-9); assert.ok(easy.every((e) => e.levels.engine <= 1)); assert.ok(hard[0].skill >= easy[0].skill); }
+  for (let i = 0; i < 60; i++) { const d = daily(day(i)); if (d.loaner) continue; const easy = dailyRivals(d, 3), hard = dailyRivals(d, 30); assert.equal(easy.length, 7); assert.ok(Math.max(...easy.map((e) => e.skill)) <= TRACKS[2].ai + 1e-9); assert.ok(easy.every((e) => e.levels.engine <= 3)); assert.ok(hard[0].skill >= easy[0].skill); }
 });
 test('loaner day: everyone in the same car, yours in your paint', () => {
-  const d = find('loaner'), mine = dailyCar(d, { ...defaultCar('bolt'), paint: '#123456' }, { engine: 0 }), all = [...dailyRivals(d, 5), mine]; assert.ok(all.every((e) => e.look.chassis === d.loaner && e.levels.engine === 3)); assert.equal(mine.look.paint, '#123456');
+  const d = find('loaner'), mine = dailyCar(d, { ...defaultCar('bolt'), paint: '#123456' }, { engine: 0 }), all = [...dailyRivals(d, 5), mine]; assert.ok(all.every((e) => e.look.chassis === d.loaner && e.levels.engine === 10)); assert.equal(mine.look.paint, '#123456');
   const other = find('boost'), own = { engine: 2 }; assert.equal(dailyCar(other, 'look', own).levels, own);
 });
 test('the twists do what they say', () => {

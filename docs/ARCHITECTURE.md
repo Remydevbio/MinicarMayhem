@@ -82,6 +82,14 @@ A 120 Hz phone has 8 ms for a picture, and it slows down by a third once it is w
 
 Cars and parts are functions in `tools/blender/cars.py`; running it writes one GLB per car, `parts.glb`, a light set for rivals (`cars_lite.glb`) and the mounting points in `src/data/carSpecs.json`. Then add a line with a price in `src/data/garage.js`. `tests/shop.test.mjs` fails if a model is missing. The full model of a car is only downloaded when that car is shown.
 
+## Tuning and rivals
+
+`UPGRADE_COST` in `src/data/garage.js` holds the price of each step and with that the number of steps; `STEP` is what one is worth. `rivalLevel(track, mine)` in `src/sim/roster.js` says how far the field is tuned: about as far as a player who has come this way, plus half of what the player is ahead. Cups, bosses and the daily race use the same rule. After a change to prices, cars or pace, run `node tools/dev/balance.mjs`: it plays the race list with a player who earns and spends like most, and prints the gap to the third place. Saves and progress codes carry `steps`; without it they come from the time of three big steps and are converted once.
+
+## Steering by touch
+
+`src/input/stick.js` is the stick without any page around it: it is born under the thumb, steers more the further the thumb goes, and comes along past its end. `input.js` gives it the left half of the screen and draws the ring.
+
 ## Split screen
 
 Two `local` entrants make a split screen; the simulation needs no special case.
