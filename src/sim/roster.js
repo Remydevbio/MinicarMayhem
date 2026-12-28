@@ -8,7 +8,7 @@ export function rivalLevel(index, mine = 0) { const n = 8.2 * (1 - Math.exp(-ind
 /** Seven seeded rivals with their own cars. Later tracks get faster, better-tuned fields. `mine` is how far the player's car is tuned. */
 export function makeRivals(def, index, count = 7, mine = 0) {
   const r = rng(hash(def.id)), pick = (a) => a[Math.floor(r() * a.length)];
-  const pool = CHASSIS.filter((c) => !c.prize).slice(0, 5 + Math.floor(index * 0.8)), some = (p, list) => (r() < p ? { v: pick(list)[0] } : {}); // fancier cars turn up later on
+  const pool = CHASSIS.filter((c) => !c.prize).slice(Math.floor(index * 0.33), 5 + Math.floor(index * 0.8)), some = (p, list) => (r() < p ? { v: pick(list)[0] } : {}); // faster cars turn up later on, and the cheapest stay at home
   const names = [...NAMES].sort(() => r() - 0.5);
   return Array.from({ length: count }, (_, i) => {
     const c = pool[(i + index) % pool.length], base = defaultCar(c.id);

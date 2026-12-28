@@ -147,12 +147,12 @@ export const TRACKS = [
     build: (b) => b.width(7).straight(90).pad(0).slalom(4, 70, 52).loop(28, 18).left(160, 65, { rise: 28, bank: 75 }).pad(0).straight(20).jump(95, { up: 10, land: 105 }).cork(180, 11, -1).left(115, 60, { bank: 60 }).pad(0).straight(20).jump(85, { up: 9, dy: -26, land: 130 }).close(68, { bumps: 2 }),
   },
   {
-    id: 'lava-loopline', name: 'Lava Loopline', theme: 'volcano', laps: 3, ai: 1.02, stars: 5,
+    id: 'lava-loopline', name: 'Lava Loopline', theme: 'volcano', laps: 3, ai: 1.01, stars: 5,
     blurb: 'Four loops, each one bigger.',
     build: (b) => b.straight(90).pad(0).loop(24, 20).loop(28, 22).loop(32, 24).straight(52).right(190, 75, { rise: 36, bank: 70 }).straight(36, { open: true }).pad(0).straight(20).jump(110, { up: 10, dy: -24, land: 140 }).slalom(2, 48, 62).pad(0).straight(42).loop(36, 24).straight(36).close(80),
   },
   {
-    id: 'laser-maze', name: 'Laser Maze', theme: 'arcade', laps: 3, ai: 1.015, stars: 5,
+    id: 'laser-maze', name: 'Laser Maze', theme: 'arcade', laps: 3, ai: 1.01, stars: 5,
     blurb: 'Wall to wall to wall.',
     build: (b) => b.width(7).straight(90).pad(0).right(160, 60, { bank: 80, rise: 22 }).left(55, 65, { bank: 80, rise: 14 }).pad(0).straight(20).jump(115, { up: 11, land: 110 }).right(120, 55, { bank: 70 }).slalom(4, 70, 54).cork(190, 11, 1).drop(22).pad(0).loop(30, 20).close(70, { bumps: 1 }),
   },
