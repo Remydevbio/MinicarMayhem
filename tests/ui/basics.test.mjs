@@ -34,12 +34,17 @@ describe('the game in a browser', { concurrency: 4, skip }, () => {
     await tap(9); assert.equal((await g.me()).paused, true); await tap(0); assert.equal((await g.me()).paused, false); await g.done();
   });
 
-  it('touch: adult thumbs steer the way they press, buttons reach the car', async () => {
+  it('touch: a stick under the thumb wherever it lands, and buttons reach the car', async () => {
     const g = await open({ phone: true }); await g.race('bedroom-blitz'); const cdp = await g.c.newCDPSession(g.p);
-    const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, r = 32], id) => ({ x: Math.max(1, x), y: Math.min(389, y), radiusX: r, radiusY: r * 1.25, id })) }), read = () => g.p.evaluate(() => game.input.read({}));
-    const box = (sel, i = 0) => g.p.locator(sel).nth(i).boundingBox(); let wrong = 0;
-    for (const side of [0, 1]) { const b = await box('.steer .tb', side); for (const [ox, oy, r] of [[0, 0, 12], [-12, 8, 32]]) for (let j = 0; j < 3; j++) for (let i = 0; i < 7; i++) { await touch('touchStart', [[b.x + b.width * (0.05 + 0.15 * i) + ox, b.y + b.height * (0.2 + 0.3 * j) + oy, r]]); const s = (await read()).steer; await touch('touchEnd', []); if (side ? s <= 0 : s >= 0) wrong++; } }
-    assert.equal(wrong, 0, `${wrong} presses steered the wrong way`); assert.equal((await read()).steer, 0); assert.equal((await read()).throttle, 1, 'automatic throttle');
+    const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, r = 32], id) => ({ x: Math.max(1, x), y: Math.min(389, y), radiusX: r, radiusY: r * 1.25, id })) }), read = () => g.p.evaluate(async () => { for (let i = 0; i < 2; i++) await new Promise((r) => requestAnimationFrame(r)); return game.input.read({}); }), steer = async () => (await read()).steer;
+    const box = (sel, i = 0) => g.p.locator(sel).nth(i).boundingBox(), ring = () => g.p.evaluate(() => { const r = document.querySelector('.stick').getBoundingClientRect(); return [r.x, r.y]; }), home = await ring(); assert.ok(home[0] > 40 && home[0] < 200 && home[1] > 250 && home[1] < 380, `waits at ${home}`);
+    for (const [x, y] of [[70, 300], [210, 180], [390, 340], [30, 250], [120, 60]]) {
+      await touch('touchStart', [[x, y]]); assert.equal(await steer(), 0, `landing at ${x} ${y} does not steer`); const at = await ring(); assert.ok(Math.hypot(at[0] - x, at[1] - y) < 2, `stick at ${at}, thumb at ${x} ${y}`);
+      await touch('touchMove', [[x + 20, y]]); const some = await steer(); await touch('touchMove', [[x + 70, y + 12]]); assert.ok(some > 0.05 && some < 0.6, `a little: ${some}`); assert.equal(await steer(), 1); await touch('touchMove', [[x + 50, y]]); assert.ok(await steer() < 0.75, 'easing off counts at once');
+      await touch('touchMove', [[Math.max(4, x - 110), y]]); assert.ok(await steer() < -0.95, `hard left from ${x}: ${await steer()}`); await touch('touchEnd', []); assert.equal(await steer(), 0); assert.deepEqual(await ring(), home);
+    }
+    const boost = await box('[data-touch=boost]'), b = [boost.x + boost.width / 2, boost.y + boost.height / 2]; await touch('touchStart', [[100, 300]]); await touch('touchMove', [[160, 300]]); await touch('touchStart', [[160, 300], b]); const both = await read(); assert.ok(both.steer === 1 && both.boost, 'steering and boost together'); await touch('touchStart', [[160, 300], b, [260, 300]]); assert.equal(await steer(), 1, 'a third finger changes nothing'); await touch('touchEnd', []); assert.equal(await steer(), 0); assert.equal((await read()).throttle, 1, 'automatic throttle');
+    await touch('touchStart', [[100, 300]]); await touch('touchMove', [[170, 300]]); await g.p.evaluate(() => game.pause(true)); assert.equal(await steer(), 0, 'a pause lets go'); await touch('touchEnd', []); await g.p.evaluate(() => game.pause(false));
     for (const [name, key] of [['brake', 'brake'], ['boost', 'boost'], ['drift', 'drift']]) { const b = await box(`[data-touch=${name}]`); await touch('touchStart', [[b.x + b.width / 2, b.y + b.height / 2]]); assert.ok((await read())[key], name); await touch('touchEnd', []); assert.ok(!(await read())[key], `${name} released`); }
     await g.press('.pz'); await g.view('pause'); await g.done();
   });

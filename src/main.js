@@ -45,7 +45,7 @@ class App {
   }
   _touch() {
     const arrow = (d) => `<svg viewBox="0 0 24 24"><path d="${d}" fill="currentColor"/></svg>`, t = el('touch');
-    t.innerHTML = `<div class="steer" data-steer><span class="tb">${arrow('M17 3 5 12l12 9z')}</span><span class="tb">${arrow('m7 3 12 9L7 21z')}</span></div><div class="acts"><button class="tb" data-touch="brake">Brake</button><button class="tb boost" data-touch="boost">Boost</button><span></span><button class="tb" data-touch="drift">Drift</button></div><button class="tb pz" aria-label="Pause">II</button>`;
+    t.innerHTML = `<div class="steer" data-steer><div class="stick"><i></i>${arrow('M17 3 5 12l12 9z')}${arrow('m7 3 12 9L7 21z')}</div></div><div class="acts"><button class="tb" data-touch="brake">Brake</button><button class="tb boost" data-touch="boost">Boost</button><span></span><button class="tb" data-touch="drift">Drift</button></div><button class="tb pz" aria-label="Pause">II</button>`;
     this.input.bindTouch(t); t.querySelector('.pz').addEventListener('click', () => this.press('pause')); document.body.classList.toggle('is-touch', isTouch);
   }
   /** Returns true when the press was used, so the same key does not also navigate the menu it opened. */
@@ -53,7 +53,7 @@ class App {
   hideHud() { for (const h of this.huds) h.root.hidden = true; }
   /** The class of a line in the results: yours, or that of one of two players. */
   mark(slot) { const { seats, duo } = this.view, i = seats.findIndex((s) => s.slot === slot); return i < 0 ? '' : duo ? `p${i + 1}` : 'me'; }
-  pause(on) { const v = this.view; if (!v || v.done || this.busy || v.paused === on) return; v.paused = on; this.input.keys.clear(); if (on) { this.menus.pause(); el('touch').hidden = true; } else { this.menus.clear(); el('touch').hidden = !isTouch; document.activeElement?.blur?.(); } }
+  pause(on) { const v = this.view; if (!v || v.done || this.busy || v.paused === on) return; v.paused = on; this.input.keys.clear(); if (on) { this.menus.pause(); this.input.release(); el('touch').hidden = true; } else { this.menus.clear(); el('touch').hidden = !isTouch; document.activeElement?.blur?.(); } }
 
   /** Today's race. `?day=2027-01-31` looks at another day. */
   daily() { return daily(params.get('day') ?? dayKey()); }
