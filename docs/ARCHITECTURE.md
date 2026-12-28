@@ -80,7 +80,7 @@ A 120 Hz phone has 8 ms for a picture, and it slows down by a third once it is w
 
 ## Adding a car or part
 
-Cars and parts are functions in `tools/blender/cars.py`; running it writes one GLB per car, `parts.glb`, a light set for rivals (`cars_lite.glb`) and the mounting points in `src/data/carSpecs.json`. Then add a line with a price in `src/data/garage.js`. `tests/shop.test.mjs` fails if a model is missing. The full model of a car is only downloaded when that car is shown.
+Cars and parts are functions in `tools/blender/cars.py`; running it writes one GLB per car, `parts.glb`, a light set for rivals (`cars_lite.glb`) and the mounting points in `src/data/carSpecs.json`. Then add a line with a price in `src/data/garage.js`. `tests/shop.test.mjs` fails if a model is missing. The full model of a car is only downloaded when that car is shown. `blender -b -P tools/blender/cars.py -- out.png pepper razor [-b]` renders the named cars from the front (or back) into `.cache/` without exporting. Names and shapes follow a type and an era, never a real make. Keep the list in `garage.js` sorted by price: rivals pick from a window that moves down it.
 
 ## Tuning and rivals
 

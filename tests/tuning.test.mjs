@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { TRACKS } from '../src/sim/tracks.js';
 import { makeRivals, rivalLevel } from '../src/sim/roster.js';
 import { CUPS, cupField } from '../src/data/cups.js';
-import { MAX_LEVEL, UPGRADES, UPGRADE_COST, evenLevels, fromThree, prize, tune } from '../src/data/garage.js';
+import { CHASSIS, MAX_LEVEL, UPGRADES, UPGRADE_COST, chassis, evenLevels, fromThree, prize, tune } from '../src/data/garage.js';
 import { cleanProgress, packProgress, unpackProgress } from '../src/data/progress.js';
 import { career, finish } from '../tools/dev/balance.mjs';
 const load = async (data) => { const m = new Map([['minicar-mayhem-v1', JSON.stringify(data)]]); globalThis.localStorage = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) }; globalThis.matchMedia = () => ({ matches: false }); return new (await import('../src/save.js')).Save(); };
@@ -27,6 +27,10 @@ test('rivals tune as the game goes on, and half as far after a player who is ahe
   for (let i = 1; i < 30; i++) assert.ok(rivalLevel(i) > rivalLevel(i - 1)); assert.equal(rivalLevel(0), 0); assert.ok(rivalLevel(29) < 9); assert.equal(rivalLevel(20, 3), rivalLevel(20), 'nobody waits for a slow one'); assert.equal(rivalLevel(0, 10), 5);
   for (const i of [0, 8, 20]) { const a = makeRivals(TRACKS[i], i), b = makeRivals(TRACKS[i], i, 7, 10); assert.ok(level(b) > level(a)); assert.ok(level(b) < 10); assert.deepEqual(a.map((r) => [r.name, r.look, r.skill]), b.map((r) => [r.name, r.look, r.skill]), 'the same people in the same cars'); }
   for (const c of CUPS) { assert.ok(level(cupField(c, 0, 10).rivals) >= level(cupField(c, 0).rivals)); assert.ok(cupField(c, 4, 10).rivals[0].levels.engine <= 10); }
+});
+test('rivals drive cars that fit the point of the game', () => {
+  const price = (i) => mean(makeRivals(TRACKS[i], i).map((r) => chassis(r.look.chassis).price)); assert.ok(price(0) < 500 && price(12) > price(0) + 400 && price(29) > price(12) + 500, [0, 12, 29].map(price).join()); assert.ok(Math.min(...makeRivals(TRACKS[29], 29).map((r) => chassis(r.look.chassis).price)) >= 1000, 'no city car in the last race');
+  const sale = CHASSIS.filter((c) => !c.prize).map((c) => c.price); assert.deepEqual(sale, [...sale].sort((a, b) => a - b), 'the list goes up in price');
 });
 test('an ordinary player with ordinary tuning gets onto the podium all the way, and tuning is worth the money', () => {
   const at = [0, 4, 9, 14, 19, 23, 26, 29], out = at.map((i) => { const me = career(i), runs = (m) => [1, 2, 3].map((s) => finish(TRACKS[i], i, m, s)), a = runs(me), b = runs({ ...me, levels: evenLevels(0) }); return { i, ok: a.filter((r) => r.place <= 3).length, gap: mean(a.map((r) => r.third)), bare: mean(b.map((r) => r.third)) }; });
