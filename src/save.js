@@ -21,7 +21,8 @@ export class Save {
     for (const id of Object.keys(this.cars)) this.cars[id] = fixLook({ ...defaultCar(id), ...this.cars[id] });
   }
   write() { try { localStorage.setItem(KEY, JSON.stringify({ ...this })); } catch { /* as above */ } }
-  reset() { const ids = [...TRACKS, ...STUNTS, ...this.own]; Object.assign(this, fresh()); this.write(); try { for (const t of ids) localStorage.removeItem(GHOST + t.id); } catch { /* as above */ } }
+  /** Everything back to the first day. How the device is set up stays. */
+  reset() { const ids = [...TRACKS, ...STUNTS, ...this.own], f = fresh(); Object.assign(this, f, { settings: { ...this.settings, duo: f.settings.duo } }); this.write(); try { for (const t of ids) localStorage.removeItem(GHOST + t.id); } catch { /* as above */ } }
   /** Nothing earned or built yet. */
   get blank() { return !this.coins && !this.own.length && !Object.keys(this.podiums).length && !Object.keys(this.best).length; }
   /** Puts a progress from another device in place of this one. Settings belong to the device and stay. */

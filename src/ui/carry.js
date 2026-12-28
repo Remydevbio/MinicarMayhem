@@ -12,7 +12,7 @@ export class Carry {
   /** A line at the foot of the home screen, for the two moments an installed game needs one. */
   note() { return `${installed && save.blank ? '<button class="btn foot2" data-a="progress">Played before? Bring your progress</button>' : ''}<span class="foot short">Not filling the screen? Turn your phone upright and back.</span>`; }
   watch() { const f = () => document.body.classList.toggle('short', isShort()); addEventListener('resize', f); f(); }
-  row() { return `${installed || framed ? '' : '<span>App</span><div class="opts"><button class="opt" data-a="install">Install the game</button></div>'}<span>Progress</span><div class="opts"><button class="opt" data-a="progress">Copy or paste</button></div>`; }
+  row() { return `${installed || framed ? '' : '<span>App</span><div class="opts"><button class="opt" data-a="install">Install the game</button></div>'}<span>Progress</span><div class="opts"><button class="opt" data-a="progress">Copy or paste</button>${save.blank ? '' : '<button class="opt" data-a="reset">Reset</button>'}</div>`; }
 
   install(note = '') {
     const step = (icon, text) => `<li>${icon}<span>${text}</span></li>`;
