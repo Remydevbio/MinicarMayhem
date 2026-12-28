@@ -14,7 +14,7 @@
    "length": 2968.099,
    "shape": "4ed77622d087",
    "lap": 34.092,
-   "rivals": "7810c2f1cd76"
+   "rivals": "7618dac4e00a"
   },
   "breakfast-rush": {
    "name": "Breakfast Rush",
@@ -22,7 +22,7 @@
    "length": 2270.627,
    "shape": "f685a28a92f9",
    "lap": 26.833,
-   "rivals": "10889f516ec3"
+   "rivals": "a3fa4b01407f"
   },
   "sandcastle-sprint": {
    "name": "Sandcastle Sprint",
@@ -30,7 +30,7 @@
    "length": 2552.156,
    "shape": "8171cb9536bd",
    "lap": 29.742,
-   "rivals": "f2256b87814b"
+   "rivals": "cd5682c26f58"
   },
   "toybox-tornado": {
    "name": "Toybox Tornado",
@@ -38,7 +38,7 @@
    "length": 2381.375,
    "shape": "538735eae0a3",
    "lap": 27.758,
-   "rivals": "b2940f06927c"
+   "rivals": "448f08cdab35"
   },
   "hedge-hopper": {
    "name": "Hedge Hopper",
@@ -46,7 +46,7 @@
    "length": 2569.205,
    "shape": "72bf4749422c",
    "lap": 29.808,
-   "rivals": "a7d05b873357"
+   "rivals": "4cb254c96d13"
   },
   "sink-or-swerve": {
    "name": "Sink or Swerve",
@@ -54,7 +54,7 @@
    "length": 2981.316,
    "shape": "18615646aabc",
    "lap": 35.383,
-   "rivals": "ed8d0282bd1a"
+   "rivals": "7b7ce77ca27f"
   },
   "tidal-twist": {
    "name": "Tidal Twist",
@@ -62,7 +62,7 @@
    "length": 2726.189,
    "shape": "525dff1b8c6f",
    "lap": 32.833,
-   "rivals": "51b11a4d4ed5"
+   "rivals": "a3d2844ce2b5"
   },
   "neon-nightmare": {
    "name": "Neon Nightmare",
@@ -70,7 +70,7 @@
    "length": 3520.531,
    "shape": "2d9cf6fcb669",
    "lap": 41.092,
-   "rivals": "c93deb84757d"
+   "rivals": "07cc400eb7b8"
   },
   "moonshot": {
    "name": "Moonshot",
@@ -78,7 +78,7 @@
    "length": 4095.617,
    "shape": "f0d42e84f82e",
    "lap": 46.692,
-   "rivals": "74b78d2f9148"
+   "rivals": "2938d85834f2"
   },
   "frosty-flyer": {
    "name": "Frosty Flyer",
@@ -86,7 +86,7 @@
    "length": 2492.287,
    "shape": "56118e622ee5",
    "lap": 27.883,
-   "rivals": "aaa7629f3133"
+   "rivals": "c4133da4662f"
   },
   "bolt-bucket": {
    "name": "Bolt Bucket",
@@ -94,7 +94,7 @@
    "length": 2223.224,
    "shape": "e392f56ecdaa",
    "lap": 27.017,
-   "rivals": "51df08a9a895"
+   "rivals": "9353717b3d87"
   },
   "rosebud-rally": {
    "name": "Rosebud Rally",
@@ -102,7 +102,7 @@
    "length": 1841.849,
    "shape": "fa877ffcad86",
    "lap": 20.55,
-   "rivals": "d09ac2d7518b"
+   "rivals": "5e4feb0cda4b"
   },
   "pancake-panic": {
    "name": "Pancake Panic",
@@ -110,7 +110,7 @@
    "length": 2096.391,
    "shape": "f4815a584ba2",
    "lap": 25.033,
-   "rivals": "0fa3bfca8175"
+   "rivals": "cfe201f69ce8"
   },
   "snowball-express": {
    "name": "Snowball Express",
@@ -118,7 +118,7 @@
    "length": 2328.64,
    "shape": "dc80be62b274",
    "lap": 27.2,
-   "rivals": "9ef830845940"
+   "rivals": "3eab6719a961"
   },
   "pillow-fort": {
    "name": "Pillow Fort Fury",
@@ -126,7 +126,7 @@
    "length": 1897.378,
    "shape": "23097e5577a5",
    "lap": 21.183,
-   "rivals": "c5bd35ec0de6"
+   "rivals": "00f4a66c5201"
   },
   "riptide-run": {
    "name": "Riptide Run",
@@ -134,7 +134,7 @@
    "length": 2353.585,
    "shape": "b65db9bda3f1",
    "lap": 28.142,
-   "rivals": "dc124b8250dd"
+   "rivals": "bc8c61dc6983"
   },
   "magma-dash": {
    "name": "Magma Dash",
@@ -142,7 +142,7 @@
    "length": 2261.519,
    "shape": "78aed199a494",
    "lap": 26.292,
-   "rivals": "a1e93ce2bdf5"
+   "rivals": "5addfe4f51ab"
   },
   "monkey-wrench": {
    "name": "Monkey Wrench",
@@ -150,7 +150,7 @@
    "length": 2358.193,
    "shape": "ae74101b3346",
    "lap": 26.858,
-   "rivals": "dfa01b3393c2"
+   "rivals": "eb11434fad27"
   },
   "crater-cruise": {
    "name": "Crater Cruise",
@@ -158,7 +158,7 @@
    "length": 2801.586,
    "shape": "b53dcd0c9d08",
    "lap": 31.308,
-   "rivals": "811ab0aa371c"
+   "rivals": "6f5f288ef2b5"
   },
   "pixel-panic": {
    "name": "Pixel Panic",
@@ -166,7 +166,7 @@
    "length": 2475.373,
    "shape": "91c05b434ff4",
    "lap": 29.108,
-   "rivals": "628e2f04d178"
+   "rivals": "403bb75cea08"
   },
   "thorn-twister": {
    "name": "Thorn Twister",
@@ -174,7 +174,7 @@
    "length": 2130.47,
    "shape": "d5a6e026ba54",
    "lap": 25.375,
-   "rivals": "82ce5960a6d1"
+   "rivals": "82ecf8875249"
   },
   "boil-over": {
    "name": "Boil Over",
@@ -182,7 +182,7 @@
    "length": 2605.599,
    "shape": "8c073fcd70db",
    "lap": 30.775,
-   "rivals": "322c1c1a2d2b"
+   "rivals": "8130022d3338"
   },
   "avalanche": {
    "name": "Avalanche",
@@ -190,7 +190,7 @@
    "length": 2924.683,
    "shape": "a4b065a7ba4d",
    "lap": 33.808,
-   "rivals": "d52081806d70"
+   "rivals": "8f3ebe2191ff"
   },
   "kraken-coast": {
    "name": "Kraken Coast",
@@ -198,7 +198,7 @@
    "length": 2177.65,
    "shape": "6c6af655fc98",
    "lap": 26.175,
-   "rivals": "f190b8615642"
+   "rivals": "6d46070ffc84"
   },
   "spark-plug-alley": {
    "name": "Spark Plug Alley",
@@ -206,7 +206,7 @@
    "length": 2733.887,
    "shape": "77fa98abd3ea",
    "lap": 30.975,
-   "rivals": "bd08e76235e2"
+   "rivals": "b6de57f8739a"
   },
   "lava-loopline": {
    "name": "Lava Loopline",
@@ -214,7 +214,7 @@
    "length": 2728.968,
    "shape": "7d0c3b726cd8",
    "lap": 32.567,
-   "rivals": "74149d52feec"
+   "rivals": "f4ac13471376"
   },
   "laser-maze": {
    "name": "Laser Maze",
@@ -222,7 +222,7 @@
    "length": 2639.932,
    "shape": "6e7fd28102f8",
    "lap": 30.6,
-   "rivals": "1eee36d17829"
+   "rivals": "6746533b3cc2"
   },
   "dark-side": {
    "name": "Dark Side",
@@ -230,7 +230,7 @@
    "length": 3046.372,
    "shape": "eb151f6206f2",
    "lap": 35.967,
-   "rivals": "e3fcc913709b"
+   "rivals": "b7865a975ad7"
   },
   "grand-mayhem": {
    "name": "Grand Mayhem",
@@ -238,7 +238,7 @@
    "length": 3651.859,
    "shape": "f0b319cc304a",
    "lap": 42.708,
-   "rivals": "4641991eabf1"
+   "rivals": "9412a2d5b2a8"
   },
   "barrel-of-fun": {
    "name": "Barrel of Fun",
@@ -246,7 +246,7 @@
    "length": 2234.053,
    "shape": "d09480eeb2b5",
    "lap": 25.258,
-   "rivals": "ec200509a16f"
+   "rivals": "c999962bebcf"
   },
   "ring-leader": {
    "name": "Ring Leader",
@@ -254,7 +254,7 @@
    "length": 2205.242,
    "shape": "c1eae4edb103",
    "lap": 24.583,
-   "rivals": "2bd3df67117c"
+   "rivals": "0c8af7c79272"
   },
   "cliffhanger": {
    "name": "Cliffhanger",
@@ -262,7 +262,7 @@
    "length": 2429.963,
    "shape": "137670acb71a",
    "lap": 27.542,
-   "rivals": "987bd4a71b64"
+   "rivals": "fd5d5259ed38"
   },
   "topsy-turvy": {
    "name": "Topsy Turvy",
@@ -270,7 +270,7 @@
    "length": 2692.996,
    "shape": "2d16147a727b",
    "lap": 30.825,
-   "rivals": "764d9d38985d"
+   "rivals": "c07d8b088baf"
   },
   "knockout-alley": {
    "name": "Knockout Alley",
@@ -278,7 +278,7 @@
    "length": 2772.07,
    "shape": "42a9721db1f8",
    "lap": 32.883,
-   "rivals": "f791102ac5b0"
+   "rivals": "a35b39f9a30c"
   },
   "inferno-drop": {
    "name": "Inferno Drop",
@@ -286,7 +286,7 @@
    "length": 3178.608,
    "shape": "bb0137db5506",
    "lap": 36.567,
-   "rivals": "59b7cc56d0d3"
+   "rivals": "3134de766287"
   }
  },
  "cars": {
@@ -804,9 +804,16 @@
   "topper:crown": 600
  },
  "upgrades": [
-  200,
-  400,
-  700
+  100,
+  150,
+  210,
+  280,
+  360,
+  450,
+  550,
+  660,
+  780,
+  900
  ],
  "prizes": [
   [

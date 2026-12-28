@@ -1,5 +1,5 @@
 import { TRACKS, STUNTS, groupOf, unlockedCount } from './sim/tracks.js';
-import { defaultCar, fixLook, CHASSIS, UPGRADES, partPrice, chassis, prize, FIRST_WIN, MEDALS, medalFor } from './data/garage.js';
+import { defaultCar, fixLook, CHASSIS, UPGRADES, UPGRADE_COST, partPrice, chassis, prize, MAX_LEVEL, fromThree, FIRST_WIN, MEDALS, medalFor } from './data/garage.js';
 import { dayNumber, dailyBonus } from './sim/daily.js';
 import { CUPS, POINTS, cupTable, newCup, scoreCup } from './data/cups.js';
 import { MAX_OWN, cleanOwn, encode } from './data/own.js';
@@ -7,7 +7,7 @@ import { cleanProgress } from './data/progress.js';
 import REFS from './data/medals.json' with { type: 'json' };
 const KEY = 'minicar-mayhem-v1', GHOST = 'minicar-ghost-';
 const fresh = () => ({
-  coins: 0, podiums: {}, best: {}, owned: CHASSIS.filter((c) => !c.price && !c.prize).map((c) => c.id), parts: [], cars: {}, tuned: {}, current: 'bolt', last: TRACKS[0].id, perfect: 0, medalPaid: {}, daily: { key: null, place: null, won: null, streak: 0 }, cup: null, cups: {}, own: [], ownNext: 1,
+  coins: 0, podiums: {}, best: {}, owned: CHASSIS.filter((c) => !c.price && !c.prize).map((c) => c.id), parts: [], cars: {}, tuned: {}, steps: MAX_LEVEL, current: 'bolt', last: TRACKS[0].id, perfect: 0, medalPaid: {}, daily: { key: null, place: null, won: null, streak: 0 }, cup: null, cups: {}, own: [], ownNext: 1,
   settings: { quality: 'auto', music: 0.5, sfx: 0.8, tilt: false, autoGas: matchMedia('(pointer: coarse)').matches, shake: true, duo: { car: 'comet', rivals: true } },
 });
 export class Save {
@@ -16,6 +16,7 @@ export class Save {
     const f = fresh(); Object.assign(this, f, d, { settings: { ...f.settings, ...d.settings } });
     // upgrades used to belong to one car each; now they fit them all, so keep the best of every kind
     if (this.levels) { for (const l of Object.values(this.levels)) for (const u of UPGRADES) this.tuned[u.id] = Math.max(this.tuned[u.id] ?? 0, l[u.id] ?? 0); delete this.levels; }
+    if ((d.tuned || d.levels) && !d.steps) this.tuned = Object.fromEntries(Object.entries(this.tuned).map(([k, n]) => [k, fromThree(n)]));
     this.own = (Array.isArray(this.own) ? this.own : []).filter((t) => /^own-\d+$/.test(t?.id)).map((t) => ({ id: t.id, ref: t.ref > 0 ? t.ref : null, ...cleanOwn(t) }));
     for (const id of Object.keys(this.cars)) this.cars[id] = fixLook({ ...defaultCar(id), ...this.cars[id] });
   }
@@ -31,6 +32,10 @@ export class Save {
   look(id = this.current) { return { ...defaultCar(id), ...this.cars[id], chassis: id }; }
   setLook(patch) { this.cars[this.current] = { ...this.look(), ...patch }; this.write(); }
   lv() { return this.tuned; }
+  /** How far the cars are tuned, all kinds together, from 0 to 10. */
+  get tuning() { return UPGRADES.reduce((s, u) => s + (this.tuned[u.id] ?? 0), 0) / UPGRADES.length; }
+  /** One step up for a price that grows with every step. */
+  upgrade(kind) { const n = this.tuned[kind] ?? 0; if (n >= MAX_LEVEL || !this.pay(UPGRADE_COST[n])) return false; this.tuned[kind] = n + 1; this.write(); return true; }
   has(slot, id) { return !partPrice(slot, id) || this.parts.includes(`${slot}:${id}`); }
   /** Spends coins when there are enough. */
   pay(cost) { if (this.coins < cost) return false; this.coins -= cost; return true; }

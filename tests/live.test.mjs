@@ -7,7 +7,7 @@ import { makeRivals } from '../src/sim/roster.js';
 import { F_GAP, F_STICKY } from '../src/sim/trackBuilder.js';
 import { defaultCar } from '../src/data/garage.js';
 
-const me = (kind = 'local') => ({ id: 'me', name: 'me', kind, skill: 1, levels: { engine: 2, gears: 2, tyres: 2, turbo: 2 }, look: defaultCar('comet') });
+const me = (kind = 'local') => ({ id: 'me', name: 'me', kind, skill: 1, levels: { engine: 7, gears: 7, tyres: 7, turbo: 7 }, look: defaultCar('comet') });
 const byTheme = Object.keys(MOMENTS).map((theme) => TRACKS.find((d) => d.theme === theme));
 
 test('every world has its own moment and every track a place for it', () => {

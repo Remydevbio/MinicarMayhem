@@ -30,7 +30,7 @@ export const TRACKS = [
       .jump(92, { up: 9, dy: -10, land: 110 }).straight(30).right(130, 72, { rise: -14 }).bumps(2, 70, 7).left(85, 60).close(80),
   },
   {
-    id: 'toybox-tornado', name: 'Toybox Tornado', theme: 'playroom', laps: 3, ai: 0.935, stars: 3,
+    id: 'toybox-tornado', name: 'Toybox Tornado', theme: 'playroom', laps: 3, ai: 0.95, stars: 3,
     blurb: 'Climb the helix, dive off the top.',
     build: (b) => b.straight(110).right(360, 72, { rise: 32 }).straight(20).right(270, 72, { rise: 22 }).straight(40).pad(0).straight(20)
       .jump(95, { up: 8, dy: -30, land: 130 }).left(150, 70, { rise: -12 }).straight(40).pad(0).straight(30).loop(27, 20).close(80),
@@ -42,13 +42,13 @@ export const TRACKS = [
       .right(170, 75, { rise: 12 }).straight(60).left(100, 50).right(100, 50).pad(0).straight(40).cork(200, 12, -1).straight(20).jump(60, { up: 7, dy: -12 }).right(90, 70).close(70),
   },
   {
-    id: 'sink-or-swerve', name: 'Sink or Swerve', theme: 'kitchen', laps: 3, ai: 0.965, stars: 4,
+    id: 'sink-or-swerve', name: 'Sink or Swerve', theme: 'kitchen', laps: 3, ai: 0.945, stars: 4,
     blurb: 'Vertical wall rides and no guard rails.',
     build: (b) => b.straight(90).pad(0).straight(20).right(180, 80, { bank: 82 }).straight(50).left(120, 70, { bank: 80, rise: 22 }).straight(70, { open: true })
       .right(60, 80, { bank: 25, open: true }).pad(0).straight(60, { open: true }).jump(75, { up: 9 }).left(90, 70).straight(60).loop(30, -20).left(100, 70, { bank: 60, rise: -22 }).close(75, { bumps: 5 }),
   },
   {
-    id: 'tidal-twist', name: 'Tidal Twist', theme: 'beach', laps: 3, ai: 0.98, stars: 4,
+    id: 'tidal-twist', name: 'Tidal Twist', theme: 'beach', laps: 3, ai: 0.985, stars: 4,
     blurb: 'Two corkscrews and a cliff dive.',
     build: (b) => b.straight(90).pad(0).cork(190, 12, 1).right(90, 70, { rise: 20 }).cork(190, 12, -1).right(180, 80, { rise: 22 }).straight(50).pad(0).straight(20)
       .jump(110, { up: 9, dy: -20, land: 130 }).left(90, 70).bumps(3, 60, 6).right(60, 80, { rise: -10 }).close(80, { mode: 'RL' }),
@@ -67,42 +67,42 @@ export const TRACKS = [
       .right(120, 64, { rise: -20 }).loop(34, 20).close(80, { bumps: 5 }),
   },
   {
-    id: 'frosty-flyer', name: 'Frosty Flyer', theme: 'winter', laps: 3, ai: 0.93, stars: 2,
+    id: 'frosty-flyer', name: 'Frosty Flyer', theme: 'winter', laps: 3, ai: 0.945, stars: 2,
     blurb: 'Fresh snow, one big loop and a long glide.',
     build: (b) => b.straight(110).pad(0).straight(20).loop(28, 20).straight(50).right(165, 80, { rise: 20 }).slalom(2, 54, 62).pad(0).straight(20).jump(85, { up: 9, dy: -16, land: 115 }).left(105, 70).straight(48).bumps(2, 64, 6).close(80, { bumps: 2 }),
   },
   {
-    id: 'bolt-bucket', name: 'Bolt Bucket', theme: 'workshop', laps: 3, ai: 0.935, stars: 2,
+    id: 'bolt-bucket', name: 'Bolt Bucket', theme: 'workshop', laps: 3, ai: 0.97, stars: 2,
     blurb: 'Steep banks and a corkscrew between the toolboxes.',
     build: (b) => b.straight(90).pad(-3).straight(42).left(180, 65, { bank: 60, rise: 14 }).straight(38).cork(200, 11, 1).right(90, 60).pad(3).straight(52).loop(26, -20).straight(40).left(140, 70, { rise: -8 }).slalom(2, 48, 60).close(75),
   },
   {
-    id: 'rosebud-rally', name: 'Rosebud Rally', theme: 'garden', laps: 3, ai: 0.94, stars: 2,
+    id: 'rosebud-rally', name: 'Rosebud Rally', theme: 'garden', laps: 3, ai: 0.955, stars: 2,
     blurb: 'Roller-coaster hills through the flower beds.',
     build: (b) => b.straight(65).bumps(3, 62, 6).right(115, 75, { rise: 26 }).pad(0).straight(30).jump(65, { up: 9, land: 90 }).right(85, 75, { rise: 8 }).straight(30).drop(26).pad(0).straight(40).loop(30, 20).straight(36).close(80, { bumps: 1 }),
   },
   {
-    id: 'pancake-panic', name: 'Pancake Panic', theme: 'kitchen', laps: 3, ai: 0.945, stars: 3,
+    id: 'pancake-panic', name: 'Pancake Panic', theme: 'kitchen', laps: 3, ai: 0.985, stars: 3,
     blurb: 'Flipped twice before breakfast.',
     build: (b) => b.straight(80).pad(0).cork(190, 11, 1).cork(190, 11, -1).right(180, 75, { rise: 26 }).straight(38).pad(0).straight(20).jump(80, { up: 9, dy: -16, land: 120 }).slalom(2, 65, 58).left(55, 70, { bank: 70 }).straight(52).close(80),
   },
   {
-    id: 'snowball-express', name: 'Snowball Express', theme: 'winter', laps: 3, ai: 0.95, stars: 3,
+    id: 'snowball-express', name: 'Snowball Express', theme: 'winter', laps: 3, ai: 0.975, stars: 3,
     blurb: 'Wind up the hill, then plunge down it.',
     build: (b) => b.straight(85).right(250, 75, { rise: 32 }).straight(38).drop(32).pad(0).straight(52).loop(32, 22).straight(32).left(130, 65, { rise: 12 }).pad(0).straight(20).jump(75, { up: 9, dy: -12, land: 110 }).slalom(2, 46, 62).close(80),
   },
   {
-    id: 'pillow-fort', name: 'Pillow Fort Fury', theme: 'playroom', laps: 3, ai: 0.955, stars: 3,
+    id: 'pillow-fort', name: 'Pillow Fort Fury', theme: 'playroom', laps: 3, ai: 0.96, stars: 3,
     blurb: 'Back-to-back loops over the cushions.',
     build: (b) => b.straight(105).pad(0).straight(20).jump(62, { up: 8, land: 80 }).left(125, 75, { rise: 24, bank: 70 }).straight(30).loop(25, -21).loop(25, -21).straight(32).left(65, 70).pad(0).straight(20).jump(70, { up: 9, dy: -18, land: 110 }).close(75),
   },
   {
-    id: 'riptide-run', name: 'Riptide Run', theme: 'beach', laps: 3, ai: 0.96, stars: 3,
+    id: 'riptide-run', name: 'Riptide Run', theme: 'beach', laps: 3, ai: 0.985, stars: 3,
     blurb: 'Snake through the surf and leap the rocks.',
     build: (b) => b.straight(95).slalom(4, 54, 60).pad(0).straight(40).right(215, 80, { rise: 28, bank: 60 }).pad(0).straight(20).jump(105, { up: 9, dy: -22, land: 125 }).straight(38).loop(27, 20).left(90, 70).bumps(2, 66, 7).close(80),
   },
   {
-    id: 'magma-dash', name: 'Magma Dash', theme: 'volcano', laps: 3, ai: 0.965, stars: 3,
+    id: 'magma-dash', name: 'Magma Dash', theme: 'volcano', laps: 3, ai: 0.985, stars: 3,
     blurb: 'The ledge has no rails. The floor is lava.',
     build: (b) => b.straight(105).pad(0).straight(20).loop(30, 20).straight(60).left(200, 60, { rise: 30, bank: 65 }).straight(44, { open: true }).pad(0).straight(20).jump(110, { up: 10, dy: -24, land: 130 }).right(85, 75).cork(200, 12, 1).straight(28).close(80, { bumps: 2 }),
   },
@@ -132,7 +132,7 @@ export const TRACKS = [
     build: (b) => b.straight(100).right(90, 50, { bank: 80 }).straight(70, { open: true }).left(225, 55, { bank: 80, rise: 28 }).pad(0).straight(30).jump(90, { up: 10, land: 100 }).right(180, 80, { rise: 10 }).straight(28).drop(22).pad(0).loop(32, 22).straight(44).close(75, { bumps: 2 }),
   },
   {
-    id: 'avalanche', name: 'Avalanche', theme: 'winter', laps: 3, ai: 0.992, stars: 4,
+    id: 'avalanche', name: 'Avalanche', theme: 'winter', laps: 3, ai: 1.005, stars: 4,
     blurb: 'A full helix up. Everything else is down.',
     build: (b) => b.straight(105).left(425, 70, { rise: 40 }).left(95, 85, { rise: 8 }).pad(0).straight(48).jump(130, { up: 9, dy: -20, land: 140 }).drop(20).pad(0).loop(33, -22).straight(48).right(135, 60, { bank: 65 }).slalom(2, 58, 60).close(80),
   },
@@ -147,12 +147,12 @@ export const TRACKS = [
     build: (b) => b.width(7).straight(90).pad(0).slalom(4, 70, 52).loop(28, 18).left(160, 65, { rise: 28, bank: 75 }).pad(0).straight(20).jump(95, { up: 10, land: 105 }).cork(180, 11, -1).left(115, 60, { bank: 60 }).pad(0).straight(20).jump(85, { up: 9, dy: -26, land: 130 }).close(68, { bumps: 2 }),
   },
   {
-    id: 'lava-loopline', name: 'Lava Loopline', theme: 'volcano', laps: 3, ai: 1.005, stars: 5,
+    id: 'lava-loopline', name: 'Lava Loopline', theme: 'volcano', laps: 3, ai: 1.02, stars: 5,
     blurb: 'Four loops, each one bigger.',
     build: (b) => b.straight(90).pad(0).loop(24, 20).loop(28, 22).loop(32, 24).straight(52).right(190, 75, { rise: 36, bank: 70 }).straight(36, { open: true }).pad(0).straight(20).jump(110, { up: 10, dy: -24, land: 140 }).slalom(2, 48, 62).pad(0).straight(42).loop(36, 24).straight(36).close(80),
   },
   {
-    id: 'laser-maze', name: 'Laser Maze', theme: 'arcade', laps: 3, ai: 1.01, stars: 5,
+    id: 'laser-maze', name: 'Laser Maze', theme: 'arcade', laps: 3, ai: 1.015, stars: 5,
     blurb: 'Wall to wall to wall.',
     build: (b) => b.width(7).straight(90).pad(0).right(160, 60, { bank: 80, rise: 22 }).left(55, 65, { bank: 80, rise: 14 }).pad(0).straight(20).jump(115, { up: 11, land: 110 }).right(120, 55, { bank: 70 }).slalom(4, 70, 54).cork(190, 11, 1).drop(22).pad(0).loop(30, 20).close(70, { bumps: 1 }),
   },

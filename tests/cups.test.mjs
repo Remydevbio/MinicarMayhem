@@ -37,10 +37,10 @@ test('outside the top 3 the boss does not show up, and you may start again', asy
 test('saves from before the cups load, and a cup survives a reload', async () => { const s = await load({ coins: 7, owned: ['bolt', 'brute'], podiums: {}, best: {} }); assert.equal(s.cup, null); assert.deepEqual(s.owned, ['bolt', 'brute']); s.startCup('breakfast'); race(s, CUPS[0], 3); const t = await load(JSON.parse(JSON.stringify({ ...s }))); assert.equal(t.cup.round, 1); assert.equal(cupById(t.cup.id), CUPS[0]); });
 
 test('every boss can be beaten, but not by a sleepy driver', () => {
-  const kit = [['comet', 0], ['dune', 1], ['brute', 1], ['vapor', 2], ['stretch', 2], ['apex', 3]];
+  const kit = [['comet', 0], ['dune', 2], ['brute', 3], ['vapor', 5], ['stretch', 6], ['apex', 8]];
   for (const [k, cup] of CUPS.entries()) for (const good of [true, false]) {
     let wins = 0; for (const seed of [1, 2, 3]) {
-      const f = cupField(cup, 4), [car, n] = kit[k], r = new Race({ trackId: f.trackId, seed, entrants: [...f.rivals, { id: 'me', name: 'You', kind: 'local', skill: 1, levels: { engine: n, gears: n, tyres: n, turbo: n }, look: defaultCar(car) }] }), e = r.entrants[1], inp = r.inputs[1]; e.car.power = good ? 1 : 0.94;
+      const [car, n] = kit[k], f = cupField(cup, 4, n), r = new Race({ trackId: f.trackId, seed, entrants: [...f.rivals, { id: 'me', name: 'You', kind: 'local', skill: 1, levels: { engine: n, gears: n, tyres: n, turbo: n }, look: defaultCar(car) }] }), e = r.entrants[1], inp = r.inputs[1]; e.car.power = good ? 1 : 0.94;
       while (r.entrants.every((q) => q.finish === null) && r.time < 260) { e.ai.drive(e.car, inp, r.entrants.map((q) => q.car), TICK, r.live?.items); if (good) { const kg = e.car.track.kG[e.car.track.index(e.car.s + 12)]; if (e.car.mode === 0 && Math.abs(kg) > 0.008) { inp.drift = true; inp.steer = Math.max(-1, Math.min(1, inp.steer + Math.sign(kg) * 0.3)); } else if (e.car.mode === 1) inp.drift = e.car.airT > 0.13 && e.car.airT < 0.3; if (e.car.boost > 0.3 && e.car.mode === 0 && Math.abs(kg) < 0.012) inp.boost = true; } r.step(); r.drainEvents(); }
       wins += e.finish !== null;
     }

@@ -1,6 +1,6 @@
 import { TRACKS } from './tracks.js';
 import { THEMES } from '../data/themes.js';
-import { CHASSIS, defaultCar } from '../data/garage.js';
+import { CHASSIS, MAX_LEVEL, defaultCar, evenLevels } from '../data/garage.js';
 import { makeRivals } from './roster.js';
 import { rng, hash } from './rng.js';
 
@@ -28,10 +28,10 @@ export function daily(key) {
 /** Coins for the first podium of the day, more when you come back day after day. */
 export const dailyBonus = (streak) => 120 + 20 * Math.min(5, Math.max(0, streak - 1));
 
-const FULL = { engine: 3, gears: 3, tyres: 3, turbo: 3 };
-/** Seven rivals. Track, twist and field are the same for everyone, their pace follows how far you have come (`open` tracks). */
-export function dailyRivals(d, open) {
-  const i = Math.min(TRACKS.indexOf(d.track), Math.max(0, open - 1)), list = makeRivals({ ...d.track, id: 'daily' + d.key, ai: Math.min(d.track.ai, TRACKS[i].ai) }, i);
+const FULL = evenLevels(MAX_LEVEL);
+/** Seven rivals. Track, twist and field are the same for everyone, their pace follows how far you have come (`open` tracks, `mine` tuning). */
+export function dailyRivals(d, open, mine = 0) {
+  const i = Math.min(TRACKS.indexOf(d.track), Math.max(0, open - 1)), list = makeRivals({ ...d.track, id: 'daily' + d.key, ai: Math.min(d.track.ai, TRACKS[i].ai) }, i, 7, mine);
   return d.loaner ? list.map((e) => ({ ...e, levels: FULL, look: { ...defaultCar(d.loaner), paint: e.look.paint, accent: e.look.accent, number: e.look.number } })) : list;
 }
 /** What you drive today: your own car, or the loaner in your paint. */

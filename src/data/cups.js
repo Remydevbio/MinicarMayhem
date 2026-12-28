@@ -1,6 +1,6 @@
 import { TRACKS } from '../sim/tracks.js';
 import { makeRivals } from '../sim/roster.js';
-import { defaultCar } from './garage.js';
+import { MAX_LEVEL, defaultCar, evenLevels } from './garage.js';
 
 /** Points for a finish. Four races, then the best three may challenge the boss one on one; beating the boss wins the boss's car. */
 export const POINTS = [10, 8, 6, 5, 4, 3, 2, 1];
@@ -24,13 +24,13 @@ export const cupOpen = (i, won = {}) => i === 0 || !!won[CUPS[i - 1].id]?.boss;
 export const newCup = (id) => ({ id, round: 0, points: {} });
 
 // how good each boss drives (share of the track's own pace) and how far the car is tuned; the duel is a little harder than the cup
-const PACE = [[1.06, 1], [1.0, 1], [1.0, 2], [1.0, 2], [1.0, 3], [0.975, 2]];
-const bossEntrant = (cup, k, ai, duel) => ({ id: 'boss', name: cup.boss.name, kind: 'ai', boss: true, launch: duel ? 2 : 1, skill: ai * PACE[k][0] * (duel ? 1.01 : 1), look: { ...defaultCar(cup.boss.car) }, levels: Object.fromEntries(['engine', 'gears', 'tyres', 'turbo'].map((u) => [u, PACE[k][1]])) });
-/** Who lines up: the same six rivals and the boss for the whole cup, then only the boss for the final. */
-export function cupField(cup, round) {
+const PACE = [[1.06, 2], [0.975, 3], [0.985, 5], [0.99, 6], [0.99, 8], [0.95, 8]];
+const bossEntrant = (cup, k, ai, duel, mine) => ({ id: 'boss', name: cup.boss.name, kind: 'ai', boss: true, launch: duel ? 2 : 1, skill: ai * PACE[k][0] * (duel ? 1.01 : 1), look: { ...defaultCar(cup.boss.car) }, levels: evenLevels(Math.min(MAX_LEVEL, Math.round(PACE[k][1] + 0.5 * Math.max(0, mine - PACE[k][1])))) });
+/** Who lines up: the same six rivals and the boss for the whole cup, then only the boss for the final. `mine` is how far the player's car is tuned. */
+export function cupField(cup, round, mine = 0) {
   const k = CUPS.indexOf(cup), duel = round >= cup.tracks.length, trackId = duel ? cup.final : cup.tracks[round], def = TRACKS.find((t) => t.id === trackId);
-  const boss = bossEntrant(cup, k, def.ai, duel); if (duel) return { trackId, rivals: [boss], duel };
-  return { trackId, duel, rivals: [boss, ...makeRivals({ id: 'cup-' + cup.id, ai: def.ai }, k * 4, 6)] };
+  const boss = bossEntrant(cup, k, def.ai, duel, mine); if (duel) return { trackId, rivals: [boss], duel };
+  return { trackId, duel, rivals: [boss, ...makeRivals({ id: 'cup-' + cup.id, ai: def.ai }, k * 4, 6, mine)] };
 }
 /** Adds a race to the standings; `order` is a list of names, best first. */
 export function scoreCup(state, order) { const points = { ...state.points }; order.forEach((n, i) => { points[n] = (points[n] ?? 0) + (POINTS[i] ?? 0); }); return { ...state, points, round: state.round + 1 }; }

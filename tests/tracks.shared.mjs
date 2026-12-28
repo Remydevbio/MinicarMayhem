@@ -40,7 +40,7 @@ export function checkTracks(shard, of = 6) {
       assert.ok(r.entrants[0].finish !== null, 'never finished');
     });
     test(`${d.id}: every kind of car finishes, stock and fully upgraded`, () => {
-      const max = { engine: 3, gears: 3, tyres: 3, turbo: 3 };
+      const max = { engine: 10, gears: 10, tyres: 10, turbo: 10 };
       for (const levels of [{}, max]) for (let k = 0; k < CHASSIS.length; k += 7) {
         const r = new Race({ trackId: d.id, entrants: CHASSIS.slice(k, k + 7).map((c) => ({ ...me('ai', c.id), id: c.id, levels, skill: 1 })), seed: 9, laps: 1 });
         while (r.time < 150 && r.entrants.some((e) => e.finish === null)) r.step();

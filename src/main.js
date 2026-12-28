@@ -60,11 +60,11 @@ class App {
   /** Offline race: you against seven rivals. An online lobby would hand RaceView the same config with 'remote' entrants. */
   raceConfig(trackId, mode) {
     const def = findTrack(trackId), i = def.own ? save.unlocked - 1 : tierOf(def), me = { id: 'me', name: 'You', kind: 'local', look: save.look(), levels: save.lv() };
-    if (mode === 'duo') { const { pair } = this.menus, dev = pair.devices(); return { mode, trackId, seed: (Math.random() * 1e9) | 0, entrants: duoGrid(PLAYERS.map((p, k) => ({ ...me, id: `p${k + 1}`, name: p.name, look: k ? secondLook(save) : me.look, device: dev[k], seat: k })), pair.rivals ? makeRivals(def, i) : [], pair.front) }; }
+    if (mode === 'duo') { const { pair } = this.menus, dev = pair.devices(); return { mode, trackId, seed: (Math.random() * 1e9) | 0, entrants: duoGrid(PLAYERS.map((p, k) => ({ ...me, id: `p${k + 1}`, name: p.name, look: k ? secondLook(save) : me.look, device: dev[k], seat: k })), pair.rivals ? makeRivals(def, i, 7, save.tuning) : [], pair.front) }; }
     if (mode === 'trial') return { mode, trackId, seed: 1, laps: 3, solo: true, live: false, coins: false, entrants: [me], trial: { best: save.best[trackId] ?? null, ref: save.ref(trackId), own: save.ghost(trackId) } };
-    if (mode === 'daily') { const d = this.daily(), rivals = dailyRivals(d, save.unlocked); return { mode, day: d, trackId, seed: d.seed, twist: d.twist, dark: d.twist === 'dark', entrants: [...rivals.slice(0, 5), { ...me, ...dailyCar(d, save.look(), save.lv()) }, ...rivals.slice(5)] }; }
-    if (mode === 'cup') { const { id, round } = save.cup, f = cupField(cupById(id), round), r = f.rivals; return { mode, trackId, cup: { id, round, duel: f.duel }, seed: (Math.random() * 1e9) | 0, entrants: f.duel ? [...r, me] : [...r.slice(0, 5), me, ...r.slice(5)] }; }
-    const rivals = makeRivals(def, i);
+    if (mode === 'daily') { const d = this.daily(), rivals = dailyRivals(d, save.unlocked, save.tuning); return { mode, day: d, trackId, seed: d.seed, twist: d.twist, dark: d.twist === 'dark', entrants: [...rivals.slice(0, 5), { ...me, ...dailyCar(d, save.look(), save.lv()) }, ...rivals.slice(5)] }; }
+    if (mode === 'cup') { const { id, round } = save.cup, f = cupField(cupById(id), round, save.tuning), r = f.rivals; return { mode, trackId, cup: { id, round, duel: f.duel }, seed: (Math.random() * 1e9) | 0, entrants: f.duel ? [...r, me] : [...r.slice(0, 5), me, ...r.slice(5)] }; }
+    const rivals = makeRivals(def, i, 7, save.tuning);
     return { mode, trackId, seed: (Math.random() * 1e9) | 0, entrants: [...rivals.slice(0, 5), me, ...rivals.slice(5)] };
   }
   async race(trackId, mode = 'race') {
