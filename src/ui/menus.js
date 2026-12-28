@@ -7,9 +7,11 @@ import { Duo } from './duo.js';
 import OUTLINES from '../data/outlines.json';
 import { THEMES } from '../data/themes.js';
 import { CHASSIS, UPGRADES, UPGRADE_COST, MAX_LEVEL, STEP, PAINTS, SLOTS, MEDALS, medalTimes, partPrice, chassis, defaultCar } from '../data/garage.js';
+import { isTouch } from '../render/engine.js';
 import { fmt, ord } from './hud.js';
 import { dailyBonus } from '../sim/daily.js';
 import { CUPS, POINTS, cupById, cupField, cupOpen, cupTable } from '../data/cups.js';
+const STEER = [['stick', 'Stick'], ['buttons', 'Buttons']];
 const LOCK = '<svg viewBox="0 0 40 44"><path d="M10 20v-7a10 10 0 0 1 20 0v7" fill="none" stroke="#fff4dc" stroke-width="6"/><rect x="3" y="18" width="34" height="25" rx="6" fill="#ffc914" stroke="#1b1430" stroke-width="3"/><circle cx="20" cy="29" r="3.6" fill="#1b1430"/><path d="M18.4 30h3.2l1 7h-5.200z" fill="#1b1430"/></svg>';
 
 /** All menu screens. `app` supplies actions; every control is a real button, so mouse, touch, keys and pads share one path. */
@@ -123,16 +125,17 @@ export class Menus {
   /** Puts the current look (or trial) on the turntable and redraws the panel. */
   dress(sound = 'clunk') { const { app } = this; app.showroom.setCar(this.trialLook()); app.showroom.pop(); app.audio.play(sound); this.garage(false); }
   untry() { if (this.trial) { this.trial = null; this.app.showroom.setCar(save.look()); } }
+  /** A row of choices for one setting. */
+  opt(k, list) { return `<div class="opts">${list.map(([v, n]) => `<button class="opt ${String(save.settings[k]) === String(v) ? 'on' : ''}" data-a="set" data-v="${k}:${v}">${n}</button>`).join('')}</div>`; }
   settings(from = 'home') {
-    const s = save.settings; this.back = from;
-    const opt = (k, list) => `<div class="opts">${list.map(([v, n]) => `<button class="opt ${String(s[k]) === String(v) ? 'on' : ''}" data-a="set" data-v="${k}:${v}">${n}</button>`).join('')}</div>`, yn = [['true', 'On'], ['false', 'Off']];
-    this.html(`<section class="modal"><div class="box"><h2>Settings</h2><div class="set"><span>Graphics</span>${opt('quality', [['auto', 'Auto'], ['low', 'Fast'], ['medium', 'Balanced'], ['high', 'Best']])}<span>Music</span><input type="range" min="0" max="1" step=".05" value="${s.music}" data-range="music" aria-label="Music"><span>Sound effects</span><input type="range" min="0" max="1" step=".05" value="${s.sfx}" data-range="sfx" aria-label="Sound effects"><span>Touch auto-throttle</span>${opt('autoGas', yn)}<span>Tilt to steer</span>${opt('tilt', yn)}${from === 'home' ? this.carry.row() : ''}</div><small>Running on ${this.app.engine.backend}</small><button class="btn main" data-a="back" data-first>Done</button></div></section>`, 'settings', false);
+    const s = save.settings, opt = this.opt; this.back = from; const yn = [['true', 'On'], ['false', 'Off']];
+    this.html(`<section class="modal"><div class="box"><h2>Settings</h2><div class="set"><span>Graphics</span>${opt('quality', [['auto', 'Auto'], ['low', 'Fast'], ['medium', 'Balanced'], ['high', 'Best']])}<span>Music</span><input type="range" min="0" max="1" step=".05" value="${s.music}" data-range="music" aria-label="Music"><span>Sound effects</span><input type="range" min="0" max="1" step=".05" value="${s.sfx}" data-range="sfx" aria-label="Sound effects"><span>Touch steering</span>${opt('steer', STEER)}<span>Touch auto-throttle</span>${opt('autoGas', yn)}<span>Tilt to steer</span>${opt('tilt', yn)}${from === 'home' ? this.carry.row() : ''}</div><small>Running on ${this.app.engine.backend}</small><button class="btn main" data-a="back" data-first>Done</button></div></section>`, 'settings', false);
   }
   controls() {
     this.back = 'home'; const r = (a, k, g, t) => `<tr><td>${a}</td><td>${k}</td><td>${g}</td><td>${t}</td></tr>`;
-    this.html(`<section class="modal"><div class="box"><h2>Controls</h2><div class="res" style="display:block"><table style="background:none"><tr class="me"><td></td><td>Keyboard</td><td>Gamepad</td><td>Touch</td></tr>${r('Steer', 'Arrows or WASD', 'Left stick', 'Slide left thumb')}${r('Throttle', 'Up or W', 'RT or A', 'Automatic')}${r('Brake', 'Down or S', 'LT', 'Brake')}${r('Drift, roll in the air', 'Space', 'X or RB', 'Drift')}${r('Boost', 'Shift', 'B or LB', 'Boost')}${r('Camera, reset car', 'C, R', 'Y, Select', '')}${r('Pause', 'Esc', 'Start', 'II')}</table></div><p style="margin:0">Drifts, air time, rolls and coins fill the boost bar. Clean drifts pay coins, and so do chains of drifts, rolls and near misses. Boost on GO for a perfect start.</p><button class="btn main" data-a="back" data-first>Done</button></div></section>`, 'controls');
+    this.html(`<section class="modal"><div class="box"><h2>Controls</h2><div class="res" style="display:block"><table style="background:none"><tr class="me"><td></td><td>Keyboard</td><td>Gamepad</td><td>Touch</td></tr>${r('Steer', 'Arrows or WASD', 'Left stick', save.settings.steer === 'buttons' ? 'Arrow buttons' : 'Slide left thumb')}${r('Throttle', 'Up or W', 'RT or A', 'Automatic')}${r('Brake', 'Down or S', 'LT', 'Brake')}${r('Drift, roll in the air', 'Space', 'X or RB', 'Drift')}${r('Boost', 'Shift', 'B or LB', 'Boost')}${r('Camera, reset car', 'C, R', 'Y, Select', '')}${r('Pause', 'Esc', 'Start', 'II')}</table></div><p style="margin:0">Drifts, air time, rolls and coins fill the boost bar. Clean drifts pay coins, and so do chains of drifts, rolls and near misses. Boost on GO for a perfect start.</p><button class="btn main" data-a="back" data-first>Done</button></div></section>`, 'controls');
   }
-  pause() { this.html(`<section class="modal"><div class="box"><h2>Paused</h2><button class="btn main" data-a="resume" data-first>Resume</button><button class="btn" data-a="restart">Restart race</button><button class="btn" data-a="pset">Settings</button><button class="btn" data-a="quit">Leave race</button></div></section>`, 'pause'); }
+  pause(focus = true) { this.html(`<section class="modal"><div class="box"><h2>Paused</h2><button class="btn main" data-a="resume" data-first>Resume</button><button class="btn" data-a="restart">Restart race</button>${isTouch && !this.app.view.duo ? `<div class="optrow"><span>Steering</span>${this.opt('steer', STEER)}</div>` : ''}<button class="btn" data-a="pset">Settings</button><button class="btn" data-a="quit">Leave race</button></div></section>`, 'pause', focus); }
   trialResults(race, e, out) {
     const id = race.def.id, lm = this.lapMedal(id), laps = e.laps.map((t, i) => `<tr class="${t === e.best ? 'me' : ''}"><td>Lap ${i + 1}</td><td>${fmt(t)}</td></tr>`).join('');
     this.html(`<section class="modal" style="background:none;place-items:end center;padding-bottom:max(16px,4dvh)"><div class="box res"><div class="l"><div class="disp big">${fmt(e.best)}</div><div>${out.record ? 'New best lap!' : `Your best is ${fmt(save.best[id])}`}${out.medal ? `<br><b>${out.medal} medal${out.medalCoins ? `, ${out.medalCoins} coins` : '!'}</b>` : ''}<br>${lm.disc}${lm.next}</div><div class="btns"><button class="btn" data-a="restart" data-first style="background:var(--yellow)">Go again</button><button class="btn" data-a="quit">${race.def.own ? 'Builder' : 'Tracks'}</button></div></div><table>${laps}</table></div></section>`, 'results');
@@ -155,7 +158,7 @@ export class Menus {
       try: () => { const [slot, id] = v.split(':'); this.trial = { slot, id }; this.dress(); }, trycar: () => { this.trial = { car: v }; this.dress(); }, untry: () => { this.untry(); this.garage(false); },
       buy: () => { const T = this.trial; if (!(T.car ? save.buyCar(T.car) : save.buyPart(T.slot, T.id))) return this.poor(el); this.trial = null; if (T.slot) save.setLook({ [T.slot]: T.id }); this.dress('cash'); app.audio.play('trickDone'); },
       up: () => { if (!save.upgrade(v)) return this.poor(el, UPGRADE_COST[save.lv()[v] ?? 0]); app.audio.play('trickDone'); app.showroom.pop(); this.garage(false); },
-      set: () => { const [k, x] = v.split(':'); save.settings[k] = x === 'true' ? true : x === 'false' ? false : x; save.write(); if (k === 'quality') app.engine.setQuality(x); if (k === 'tilt' && x === 'true') app.input.enableTilt(); this.settings(this.back); },
+      set: () => { const [k, x] = v.split(':'); save.settings[k] = x === 'true' ? true : x === 'false' ? false : x; save.write(); if (k === 'quality') app.engine.setQuality(x); if (k === 'tilt' && x === 'true') app.input.enableTilt(); if (k === 'steer') app.input.steerWith(x); this.view === 'pause' ? this.pause(false) : this.settings(this.back); },
       resume: () => app.pause(false), restart: () => app.race(app.view.race.def.id, app.view.cfg.mode), quit: () => app.quit(),
     }; F[a]?.();
   }

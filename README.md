@@ -37,7 +37,7 @@ Every push to `main` runs the unit tests, builds the game and puts it on GitHub 
 
 | | Keyboard | Gamepad | Touch |
 |---|---|---|---|
-| Steer | Arrows / WASD | Left stick | Left thumb, or tilt (Settings) |
+| Steer | Arrows / WASD | Left stick | Stick under the left thumb, or two buttons (Settings and pause menu), or tilt (Settings) |
 | Throttle | Up / W | RT or A | Automatic |
 | Brake | Down / S | LT | Brake |
 | Drift, barrel roll in the air | Space | X or RB | Drift |
