@@ -7,8 +7,6 @@
  *   5: Moon       6: Menu     7: Winter    8: Workshop 9: Volcano
  */
 
-import { playInstrument, playDrum } from './synth.js';
-
 // Scales (semitone intervals from root)
 const MAJ = [0, 2, 4, 5, 7, 9, 11];
 const MIN = [0, 2, 3, 5, 7, 8, 10];
@@ -611,9 +609,10 @@ export function pickUniverseSong(index, lastIdx = -1, rand = Math.random) {
 }
 
 /**
- * Schedule a single 16th-note step `stepNum` of `song` at AudioContext time `t`.
+ * Tell `band` what to play on 16th-note step `stepNum` of `song`: `note(voice, midi, late, steps, vel, pan)` and `drum(piece, late, vel)`.
+ * `late` (swing) and `steps` (length) count in steps, so the same notes serve every tempo. `isFinal` adds the last lap's extra layers.
  */
-export function scheduleMusicStep(ctx, assets, dry, wet, song, stepNum, t, stepDur, isFinal) {
+export function scheduleMusicStep(band, song, stepNum, isFinal) {
   const q = stepNum % 16;
   const bar = Math.floor(stepNum / 16) % 16;
   const inB = bar >= 8;
@@ -621,35 +620,34 @@ export function scheduleMusicStep(ctx, assets, dry, wet, song, stepNum, t, stepD
   const isTurnaround = bar % 4 === 3;
   const prog = inB ? song.progB : song.progA;
   const chordDeg = prog[bar % 4];
-  const root = song.root + (isFinal ? 2 : 0);
+  const root = song.root;
   const sc = song.scale;
 
   // Apply swing to odd 16th steps
-  const swingDelay = (q % 2 === 1 && song.swing) ? stepDur * song.swing : 0;
-  const at = t + swingDelay;
+  const late = (q % 2 === 1 && song.swing) ? song.swing : 0;
 
   // ---- 1. DRUMS ----
   const d = song.drum;
   const fillZone = isTurnaround && q >= 12;
   if (fillZone && (secondPass || isFinal)) {
     // Musical drum fill into the next section
-    if (q === 12) playDrum(ctx, assets, dry, wet, song.kit, 's', at, 0.75);
-    if (q === 13) playDrum(ctx, assets, dry, wet, song.kit, 't', at, 0.9);
-    if (q === 14) playDrum(ctx, assets, dry, wet, song.kit, 't', at, 0.55);
+    if (q === 12) band.drum('s', late, 0.75);
+    if (q === 13) band.drum('t', late, 0.9);
+    if (q === 14) band.drum('t', late, 0.55);
     if (q === 15) {
-      playDrum(ctx, assets, dry, wet, song.kit, 't', at, 0.25);
-      playDrum(ctx, assets, dry, wet, song.kit, 'k', at, 0.8);
+      band.drum('t', late, 0.25);
+      band.drum('k', late, 0.8);
     }
   } else {
-    if (d.k[q] === 'k') playDrum(ctx, assets, dry, wet, song.kit, 'k', at, q === 0 ? 0.95 : 0.78);
-    if (d.s[q] === 's') playDrum(ctx, assets, dry, wet, song.kit, 's', at, q === 4 || q === 12 ? 0.88 : 0.65);
-    if (d.s[q] === 'x') playDrum(ctx, assets, dry, wet, song.kit, 'x', at, 0.7);
-    if (d.h[q] === 'h') playDrum(ctx, assets, dry, wet, song.kit, 'h', at, q % 4 === 2 ? 0.75 : 0.52);
-    if (d.h[q] === 'o') playDrum(ctx, assets, dry, wet, song.kit, 'o', at, 0.72);
-    if (d.x[q] === 'x' && (secondPass || inB || isFinal)) playDrum(ctx, assets, dry, wet, song.kit, 'x', at, 0.65);
+    if (d.k[q] === 'k') band.drum('k', late, q === 0 ? 0.95 : 0.78);
+    if (d.s[q] === 's') band.drum('s', late, q === 4 || q === 12 ? 0.88 : 0.65);
+    if (d.s[q] === 'x') band.drum('x', late, 0.7);
+    if (d.h[q] === 'h') band.drum('h', late, q % 4 === 2 ? 0.75 : 0.52);
+    if (d.h[q] === 'o') band.drum('o', late, 0.72);
+    if (d.x[q] === 'x' && (secondPass || inB || isFinal)) band.drum('x', late, 0.65);
     // Final lap adds energetic driving 16th hi-hats
     if (isFinal && d.h[q] === '.' && q % 2 === 1) {
-      playDrum(ctx, assets, dry, wet, song.kit, 'h', at, 0.42);
+      band.drum('h', late, 0.42);
     }
   }
 
@@ -665,8 +663,8 @@ export function scheduleMusicStep(ctx, assets, dry, wet, song, stepNum, t, stepD
   if (bOff !== null) {
     let bassMidi = bassBase + degToSemi(sc, chordDeg + bOff);
     while (bassMidi > 55) bassMidi -= 12;
-    const bassDur = stepDur * (q % 2 === 0 ? 1.65 : 1.15);
-    playInstrument(ctx, assets, dry, null, song.inst.bass, bassMidi, at, bassDur, 0.85, 0);
+    const bassDur = q % 2 === 0 ? 1.65 : 1.15;
+    band.note(song.inst.bass, bassMidi, late, bassDur, 0.85, 0);
   }
 
   // ---- 3. CHORDS / COMPING ----
@@ -677,13 +675,13 @@ export function scheduleMusicStep(ctx, assets, dry, wet, song, stepNum, t, stepD
       : song.chordStyle === '7th'
         ? [0, 2, 4, 6]
         : [0, 2, 4];
-    const cDur = stepDur * Math.max(0.85, cLen * 0.92);
+    const cDur = Math.max(0.85, cLen * 0.92);
     const shift = song.chordStyle === 'power' ? -7 : 0;
     for (let i = 0; i < tones.length; i++) {
       let m = chordBase + shift + degToSemi(sc, chordDeg + tones[i]);
       while (m > 74) m -= 12;
       const pan = (i - (tones.length - 1) / 2) * 0.28;
-      playInstrument(ctx, assets, dry, wet, song.inst.chord, m, at, cDur, 0.36, pan);
+      band.note(song.inst.chord, m, late, cDur, 0.36, pan);
     }
   }
 
@@ -697,15 +695,15 @@ export function scheduleMusicStep(ctx, assets, dry, wet, song, stepNum, t, stepD
     while (midi > 86) midi -= 12;
     while (midi < 57) midi += 12;
     const voice = inB ? song.inst.lead2 : song.inst.lead;
-    const nDur = stepDur * Math.max(0.75, note.len * 0.92);
-    playInstrument(ctx, assets, dry, wet, voice, midi, at, nDur, 0.72, inB ? 0.14 : -0.14);
+    const nDur = Math.max(0.75, note.len * 0.92);
+    band.note(voice, midi, late, nDur, 0.72, inB ? 0.14 : -0.14);
 
     // Subtle harmony double on climax bars (bars 12-15) or during final lap
     if ((inB && secondPass) || (isFinal && secondPass)) {
       let harmMidi = leadBase + degToSemi(sc, note.d + lift - 2);
       while (harmMidi > 84) harmMidi -= 12;
       while (harmMidi < 55) harmMidi += 12;
-      playInstrument(ctx, assets, dry, wet, song.inst.lead, harmMidi, at, nDur * 0.85, 0.28, inB ? -0.25 : 0.25);
+      band.note(song.inst.lead, harmMidi, late, nDur * 0.85, 0.28, inB ? -0.25 : 0.25);
     }
   }
 
@@ -717,6 +715,6 @@ export function scheduleMusicStep(ctx, assets, dry, wet, song, stepNum, t, stepD
     let arpMidi = arpBase + degToSemi(sc, deg);
     while (arpMidi > 88) arpMidi -= 12;
     const pan = (q % 4 < 2) ? -0.35 : 0.35;
-    playInstrument(ctx, assets, dry, wet, song.inst.arp, arpMidi, at, stepDur * 0.8, isFinal ? 0.34 : 0.24, pan);
+    band.note(song.inst.arp, arpMidi, late, 0.8, isFinal ? 0.34 : 0.24, pan);
   }
 }

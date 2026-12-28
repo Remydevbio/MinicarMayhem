@@ -1,6 +1,7 @@
 import { save } from '../save.js';
-import { createAudioAssets } from './synth.js';
-import { UNIVERSE_SONGS, pickUniverseSong, scheduleMusicStep } from './music.js';
+import { createAudioAssets, smoothFilter } from './synth.js';
+import { UNIVERSE_SONGS, pickUniverseSong } from './music.js';
+import { SongBank } from './bank.js';
 import { EngineAudio, playSfx } from './sfx.js';
 
 /**
@@ -23,14 +24,15 @@ export class Audio {
 
   start() {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {}); // phones also say 'interrupted', after a call or another app
       return;
     }
     const C = window.AudioContext || window.webkitAudioContext;
     if (!C) return;
 
-    const c = this.ctx = new C();
-    this.assets = createAudioAssets(c);
+    const phone = matchMedia('(pointer: coarse)').matches; // little time to spare: bigger pieces of sound and a lighter room
+    const c = this.ctx = new C(phone ? { latencyHint: 0.04 } : {});
+    this.assets = createAudioAssets(c, phone);
 
     // Master dynamics compressor keeps dense music + SFX punchy and clip-free
     const comp = c.createDynamicsCompressor();
@@ -41,38 +43,25 @@ export class Audio {
     comp.release.value = 0.16;
     comp.connect(c.destination);
 
-    // Buses: SFX (+ engine sub-bus), Music (+ mood lowpass), and shared subtle room reverb
+    // Buses: SFX (+ engine sub-bus) and music (+ mood lowpass). A gentle high-pass keeps the music's sub-bass away from engine and impacts
     this.sfx = c.createGain();
     this.eng = c.createGain();
     this.mus = c.createGain();
-
-    const mf = this.mf = c.createBiquadFilter();
-    mf.type = 'lowpass';
-    mf.frequency.value = 18000;
-    mf.Q.value = 0.7;
-
-    // Gentle high-pass on music prevents sub-bass rumble from clashing with engine/impacts
-    const mhp = c.createBiquadFilter();
-    mhp.type = 'highpass';
-    mhp.frequency.value = 36;
-
-    // Shared stereo room convolver for musical glue & SFX depth
-    const conv = c.createConvolver();
-    conv.buffer = this.assets.reverbIR;
-    this.musWet = c.createGain();
-    this.musWet.gain.value = 0.38;
-    this.sfxWet = c.createGain();
-    this.sfxWet.gain.value = 0.3;
-
-    // Separate wet sends so music reverb respects music volume & mood filter, SFX respects SFX volume
-    const musConv = c.createConvolver();
-    musConv.buffer = this.assets.reverbIR;
-    this.musWet.connect(musConv).connect(mf);
-    this.mus.connect(mhp).connect(mf).connect(comp);
-
-    this.sfxWet.connect(conv).connect(this.sfx);
+    this.mf = smoothFilter(c, 'lowpass', 18000, 0.7);
+    this.mus.connect(smoothFilter(c, 'highpass', 36)).connect(this.mf).connect(comp);
     this.eng.connect(this.sfx);
     this.sfx.connect(comp);
+
+    // One room for both. Each send follows its own volume, and the music's also its mood
+    this.musWet = c.createGain();
+    this.sfxWet = c.createGain();
+    this.wf = smoothFilter(c, 'lowpass', 18000, 0.7);
+    const room = c.createConvolver();
+    if (phone) { room.channelCount = 1; room.channelCountMode = 'explicit'; }
+    room.buffer = this.assets.reverbIR;
+    this.musWet.connect(this.wf).connect(room);
+    this.sfxWet.connect(room);
+    room.connect(comp);
 
     this.engineAudio = new EngineAudio(c, this.assets, this.sfx, this.eng);
 
@@ -89,7 +78,8 @@ export class Audio {
     const musVol = save.settings.music * 0.56;
     this.sfx.gain.setTargetAtTime(sfxVol, t, 0.02);
     this.mus.gain.setTargetAtTime(musVol, t, 0.02);
-    if (this.musWet) this.musWet.gain.setTargetAtTime(musVol * 0.42, t, 0.02);
+    this.musWet.gain.setTargetAtTime(musVol * 0.42, t, 0.02);
+    this.sfxWet.gain.setTargetAtTime(sfxVol * 0.3, t, 0.02);
   }
 
   /** Select a random track for the given universe music index (avoids immediate repeats). */
@@ -102,13 +92,21 @@ export class Audio {
     this.final = false;
     if (this.ctx) this.next = this.ctx.currentTime + 0.06;
     this.mood(1);
+    this._load();
+  }
+
+  /** Draws the notes of the current song, and lets go of the last one. */
+  _load() {
+    if (!this.ctx || this.bank?.song === this.track) return;
+    this.bank?.close();
+    this.bank = new SongBank(this.ctx, this.assets, this.track, this.mus, this.musWet);
   }
 
   /** 1 is the full mix, 0 is heard through a pillow: in the air, after a crash, while paused. */
   mood(open) {
     if (this.ctx && open !== this.open) {
       this.open = open;
-      this.mf.frequency.setTargetAtTime(500 * 36 ** open, this.ctx.currentTime, open === 1 ? 0.12 : 0.05);
+      for (const f of [this.mf, this.wf]) f.frequency.setTargetAtTime(500 * 36 ** open, this.ctx.currentTime, open === 1 ? 0.12 : 0.05);
     }
   }
 
@@ -126,17 +124,18 @@ export class Audio {
   _music() {
     const c = this.ctx;
     const s = this.track;
-    if (!c || !s || c.state !== 'running' || document.hidden) {
-      if (c) this.next = c.currentTime + 0.08;
+    if (s) this._load();
+    if (!s || !this.bank.ready || c.state !== 'running' || document.hidden) {
+      this.next = c.currentTime + 0.08;
       return;
     }
 
     const F = !!this.final;
     const stepDur = 60 / (s.bpm * (F ? 1.09 : 1)) / 4;
-    if (this.next < c.currentTime - 0.25) this.next = c.currentTime + 0.04;
-
-    while (this.next < c.currentTime + 0.14) {
-      scheduleMusicStep(c, this.assets, this.mus, this.musWet, s, this.step++, this.next, stepDur, F);
+    // after a hitch, skip what was missed: playing it late would pile notes on top of each other
+    while (this.next < c.currentTime) { this.step++; this.next += stepDur; }
+    while (this.next < c.currentTime + 0.25) {
+      this.bank.step(this.step++, this.next, stepDur, F);
       this.next += stepDur;
     }
   }

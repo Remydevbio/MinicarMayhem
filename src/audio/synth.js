@@ -5,8 +5,18 @@
 
 export const midiToHz = (m) => 440 * 2 ** ((m - 69) / 12);
 
-/** Build reusable noise buffers and stereo room impulse response once per AudioContext. */
-export function createAudioAssets(ctx) {
+/** A filter whose settings move once per block of 128 samples: just as smooth to the ear, and far less work than once per sample. */
+export function smoothFilter(ctx, type, f, q = 1) {
+  const b = ctx.createBiquadFilter();
+  for (const p of [b.frequency, b.Q, b.gain, b.detune]) p.automationRate = 'k-rate';
+  b.type = type;
+  b.frequency.value = f;
+  b.Q.value = q;
+  return b;
+}
+
+/** Build reusable noise buffers and the room impulse response once per AudioContext. `light` is for phones: a shorter room, in mono. */
+export function createAudioAssets(ctx, light = false) {
   const sr = ctx.sampleRate;
   const len = Math.floor(sr * 2);
 
@@ -31,10 +41,10 @@ export function createAudioAssets(ctx) {
     b6 = w * 0.115926;
   }
 
-  // Short bright stereo room impulse response (~0.95s) for cohesion without mud
-  const revLen = Math.floor(sr * 0.95);
-  const reverbIR = ctx.createBuffer(2, revLen, sr);
-  for (let ch = 0; ch < 2; ch++) {
+  // Short bright room impulse response (~0.95s stereo, 0.5s mono when light) for cohesion without mud
+  const revLen = Math.floor(sr * (light ? 0.5 : 0.95));
+  const reverbIR = ctx.createBuffer(light ? 1 : 2, revLen, sr);
+  for (let ch = 0; ch < reverbIR.numberOfChannels; ch++) {
     const d = reverbIR.getChannelData(ch);
     let lp = 0;
     for (let i = 0; i < revLen; i++) {
@@ -96,9 +106,7 @@ export function noiseBurst(ctx, assets, dest, t, dur, {
   const src = ctx.createBufferSource();
   src.buffer = pink ? assets.pink : assets.white;
   src.loop = true;
-  const flt = ctx.createBiquadFilter();
-  flt.type = type;
-  flt.Q.value = q;
+  const flt = smoothFilter(ctx, type, Math.max(25, f), q);
   flt.frequency.setValueAtTime(Math.max(25, f), t);
   if (to !== f) flt.frequency.exponentialRampToValueAtTime(Math.max(25, to), t + dur);
 

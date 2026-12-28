@@ -55,6 +55,10 @@ A home-made track is data: `{ id, name, theme, laps, pieces }`, each piece a let
 
 A new world needs one line in `MOMENTS`, a model in `tools/blender/live.py`, a call in `src/audio/audio.js` under the same name and a word in `HIT` (`src/game/raceView.js`).
 
+## Sound
+
+`src/audio/music.js` says which notes a song plays, `synth.js` how an instrument sounds, `sfx.js` holds motors and effects, `audio.js` the mixer. `bank.js` draws every note of a song once, in the background, before the race starts; playing it is then a single buffer source. Do not build music live from oscillators: a phone's audio thread cannot keep up and crackles. `tests/ui/sound.test.mjs` limits the number of nodes built per second.
+
 ## Installed game, phones and progress codes
 
 - `src/ui/device.js` is the only place that asks what the browser can do: full screen, install, installed already, iPhone or not, shown inside another page.

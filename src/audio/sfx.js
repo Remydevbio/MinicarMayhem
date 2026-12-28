@@ -3,7 +3,7 @@
  * and all 34 procedural sound effects (UI, racing, physics, rewards, live hazards).
  */
 
-import { noiseBurst } from './synth.js';
+import { noiseBurst, smoothFilter } from './synth.js';
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const jitter = (amt = 0.03) => 1 + (Math.random() * 2 - 1) * amt;
@@ -51,13 +51,10 @@ export class EngineAudio {
 
     const makeLoop = (pink, type, f, q) => {
       const s = ctx.createBufferSource();
-      const b = ctx.createBiquadFilter();
+      const b = smoothFilter(ctx, type, f, q);
       const g = ctx.createGain();
       s.buffer = pink ? assets.pink : assets.white;
       s.loop = true;
-      b.type = type;
-      b.frequency.value = f;
-      b.Q.value = q;
       g.gain.value = 0;
       s.connect(b).connect(g).connect(sfxBus);
       s.start();
@@ -88,10 +85,7 @@ export class EngineAudio {
     const ws = c.createWaveShaper();
     ws.curve = this.assets.curves.warm;
 
-    const lp = c.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.Q.value = 2.6;
-    lp.frequency.value = 380;
+    const lp = smoothFilter(c, 'lowpass', 380, 2.6);
 
     const side = pan && c.createStereoPanner?.();
     if (side) {
